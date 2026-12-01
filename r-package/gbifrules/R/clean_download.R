@@ -24,9 +24,9 @@
 #' 
 #' # Ambystoma mexicanum
 #' occ_download(
-#' pred(taxonKey,"2431950"),
-#' pred_default()
-#' format = "SIMPLE_CSV"
+#'   pred("scientificName", "Ambystoma mexicanum"),
+#'   pred_default(),
+#'   format = "SIMPLE_CSV"
 #' )
 #' 
 #' # Download and clean

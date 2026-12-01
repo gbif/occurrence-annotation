@@ -15,7 +15,7 @@ get_rule_metrics(
 \arguments{
 \item{username}{(character) Optional username to filter metrics for a specific user.}
 
-\item{taxonKey}{(integer) Optional taxon key to filter by.}
+\item{taxonKey}{(integer or character) Optional taxon key to filter by.}
 
 \item{datasetKey}{(character) Optional dataset key to filter by.}
 

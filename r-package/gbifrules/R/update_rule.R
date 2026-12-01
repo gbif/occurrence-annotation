@@ -1,7 +1,7 @@
 #' Update an existing annotation rule
 #'
 #' @param id (integer) Rule ID to update (required).
-#' @param taxonKey (integer or character) GBIF taxonKey for which rule applies to. Can be numeric (traditional GBIF backbone) or string (COL XR alphanumeric identifiers like "CQ4M").
+#' @param taxonKey (character or integer) Taxon identifier for the rule. For rules using the default COL Extended Release checklist, use an alphanumeric COL XR identifier such as "CQ4M". Numeric GBIF backbone keys are supported when the rule's checklist matches.
 #' @param geometry (character) WKT text string defining the geographic boundary of the rule.
 #' @param annotation (character) Annotation type from controlled vocabulary (e.g., "SUSPICIOUS", "INTRODUCED", "NATIVE").
 #' @param basisOfRecord (character vector) Optional vector of basis of record values to which the rule applies.
@@ -24,9 +24,9 @@
 #' 
 #' If parameters are left NULL, they will not be updated (existing values will be preserved).
 #' 
-#' The \\code{annotation} parameter must be from the controlled vocabulary for the project.
+#' The \code{annotation} parameter must be from the controlled vocabulary for the project.
 #' 
-#' The \\code{basisOfRecord} parameter accepts a character vector that will be
+#' The \code{basisOfRecord} parameter accepts a character vector that will be
 #' serialized as a JSON array in the API request.
 #' 
 #' @export
