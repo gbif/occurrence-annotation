@@ -9,13 +9,17 @@
 #' \code{show_rule_ids = TRUE}, rules are labelled
 #' with their IDs; IDs at the same position are combined. Removed records are
 #' included in the map. The caption
-#' summarizes the cleaning run, the annotation type of each rule and the number
-#' of records matched by it; a record can contribute to more than one rule count.
+#' summarizes the cleaning run, each matched rule's taxon name and key,
+#' annotation type and number of matched records; a record can contribute to
+#' more than one rule count. Taxon names come from \code{scientificName} for
+#' the rule's exact \code{taxonKey}, or from its corresponding higher-taxonomy
+#' name column. Missing or conflicting names are shown as unavailable.
 #'
 #' The map uses metadata captured when \code{clean_download()} ran, not the
 #' current rows of a subsequently modified result. Records without coordinates
 #' are excluded by \code{clean_download()} and are not represented. Results
-#' created before rule geometry metadata was added must be regenerated.
+#' created before rule geometry metadata was added must be regenerated. Older
+#' results without taxon metadata remain plottable but show it as unavailable.
 #' By default point opacity and size decrease with the number of records with
 #' valid coordinates, including removed records. At most 1,000 points use
 #' alpha 0.7 and size 1.5; 1,001-10,000 use 0.4 and 0.8; 10,001-100,000
@@ -167,11 +171,18 @@ plot.rule_download <- function(x, ..., main = NULL, sub = NULL, alpha = NULL,
   )
   if (length(rule_counts)) {
     counts <- as.integer(rule_counts)
-    rule_types <- rules$annotation[match(names(rule_counts), as.character(rules$rule_id))]
-    details <- c(details, paste0(
+    rule_index <- match(names(rule_counts), as.character(rules$rule_id))
+    rule_types <- rules$annotation[rule_index]
+    taxon_keys <- if ("taxon_key" %in% names(rules)) as.character(rules$taxon_key[rule_index]) else rep(NA_character_, length(rule_index))
+    taxon_names <- if ("taxon_name" %in% names(rules)) as.character(rules$taxon_name[rule_index]) else rep(NA_character_, length(rule_index))
+    taxon_keys[is.na(taxon_keys) | !nzchar(trimws(taxon_keys))] <- "unavailable"
+    taxon_names[is.na(taxon_names) | !nzchar(trimws(taxon_names))] <- "Name unavailable"
+    rule_details <- paste0(
       "Rule #", names(rule_counts), " (", rule_types, "): ", counts,
       ifelse(counts == 1L, " annotated record", " annotated records")
-    ))
+    )
+    taxon_details <- paste0("Taxon: ", taxon_names, " (taxonKey: ", taxon_keys, ")")
+    details <- c(details, as.vector(rbind(rule_details, taxon_details)))
   }
   lines <- unlist(lapply(details, strwrap, width = 65), use.names = FALSE)
   lines <- escape_rule_caption(lines)

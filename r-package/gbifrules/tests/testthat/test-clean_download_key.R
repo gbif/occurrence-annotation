@@ -1,3 +1,70 @@
+test_that("taxon_keys restricts rule taxa without filtering download records", {
+  skip_if_not(utils::packageVersion("testthat") >= "3.1.7")
+  rules <- tibble::tibble(
+    id = c(101L, 102L, 103L),
+    taxonKey = c("42", "CQ4M", "200"),
+    annotation = "SUSPICIOUS",
+    deleted = NA_character_,
+    geometry = "POLYGON ((-1 -1, 1 -1, 1 1, -1 1, -1 -1))",
+    basisOfRecord = NA_character_,
+    basisOfRecordNegated = FALSE,
+    datasetKey = NA_character_,
+    yearRange = NA_character_,
+    supportedBy = list(character(), character(), character()),
+    contestedBy = list(character(), character(), character())
+  )
+  download <- data.frame(
+    gbifID = c("numeric", "alpha", "descendant"),
+    taxonKey = c("42", "CQ4M", "77"),
+    decimalLongitude = 0, decimalLatitude = 0,
+    kingdomKey = NA, phylumKey = NA, classKey = c("200", NA, "200"),
+    orderKey = NA, familyKey = NA, genusKey = NA, speciesKey = NA,
+    basisOfRecord = NA, datasetKey = NA, year = NA
+  )
+  calls <- character()
+  local_mocked_bindings(get_rule = function(taxonKey, ...) {
+    calls <<- c(calls, as.character(taxonKey))
+    rules[rules$taxonKey == as.character(taxonKey), ]
+  })
+
+  baseline <- clean_download(download, rm_suspicious = FALSE)
+  expect_equal(baseline$is_annotated, c(TRUE, TRUE, TRUE))
+
+  calls <- character()
+  selected <- clean_download(download, taxon_keys = 42, rm_suspicious = FALSE)
+  expect_equal(calls, "42")
+  expect_equal(selected$gbifID, download$gbifID)
+  expect_equal(selected$is_annotated, c(TRUE, FALSE, FALSE))
+  expect_equal(clean_download(download, taxon_keys = 42)$gbifID, c("alpha", "descendant"))
+  numeric_download <- download[1, , drop = FALSE]
+  numeric_download$taxonKey <- 42L
+  expect_equal(nrow(clean_download(numeric_download, taxon_keys = "42")), 0)
+
+  multiple <- clean_download(download, taxon_keys = c("42", "CQ4M"))
+  expect_equal(multiple$gbifID, "descendant")
+  parent <- clean_download(download, taxon_keys = "200", rm_suspicious = FALSE)
+  expect_equal(parent$is_annotated, c(TRUE, FALSE, TRUE))
+  exact <- clean_download(download, taxon_keys = "200", use_higher_taxonomy = FALSE)
+  expect_equal(exact$gbifID, download$gbifID)
+
+  calls <- character()
+  absent <- clean_download(download, taxon_keys = "missing")
+  expect_length(calls, 0)
+  expect_equal(absent$gbifID, download$gbifID)
+  expect_warning(
+    filtered <- clean_download(download, taxon_keys = "42", rule_ids = c(101, 102)),
+    "Requested rule IDs not eligible.*102"
+  )
+  expect_equal(filtered$gbifID, c("alpha", "descendant"))
+})
+
+test_that("taxon_keys rejects invalid filters", {
+  for (keys in list(character(), numeric(), NA_character_, "", "  ",
+                    c("42", NA), TRUE, list("42"), Inf, 1.5)) {
+    expect_error(clean_download(data.frame(), taxon_keys = keys), "taxon_keys must be")
+  }
+})
+
 test_that("clean_download fetches and imports a download key before cleaning", {
   skip_if_not(utils::packageVersion("testthat") >= "3.1.7")
   key <- "0026589-261118162104854"
@@ -37,7 +104,7 @@ test_that("clean_download fetches and imports a download key before cleaning", {
   expect_equal(by_key$gbifID, "example")
   expect_equal(attr(by_key, "n_records_org"), 1)
   expect_warning(
-    filtered <- clean_download(key = key, rule_ids = list("101")),
+    filtered <- clean_download(key = key, rule_ids = list("101"), taxon_keys = 42),
     "Requested rule IDs not eligible.*101"
   )
   expect_equal(filtered$gbifID, "example")

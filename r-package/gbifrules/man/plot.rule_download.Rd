@@ -55,14 +55,18 @@ color. With
 \code{show_rule_ids = TRUE}, rules are labelled
 with their IDs; IDs at the same position are combined. Removed records are
 included in the map. The caption
-summarizes the cleaning run, the annotation type of each rule and the number
-of records matched by it; a record can contribute to more than one rule count.
+summarizes the cleaning run, each matched rule's taxon name and key,
+annotation type and number of matched records; a record can contribute to
+more than one rule count. Taxon names come from \code{scientificName} for
+the rule's exact \code{taxonKey}, or from its corresponding higher-taxonomy
+name column. Missing or conflicting names are shown as unavailable.
 }
 \details{
 The map uses metadata captured when \code{clean_download()} ran, not the
 current rows of a subsequently modified result. Records without coordinates
 are excluded by \code{clean_download()} and are not represented. Results
-created before rule geometry metadata was added must be regenerated.
+created before rule geometry metadata was added must be regenerated. Older
+results without taxon metadata remain plottable but show it as unavailable.
 By default point opacity and size decrease with the number of records with
 valid coordinates, including removed records. At most 1,000 points use
 alpha 0.7 and size 1.5; 1,001-10,000 use 0.4 and 0.8; 10,001-100,000

@@ -17,10 +17,15 @@
 #' @param rule_ids Optional non-empty vector or list of positive rule IDs.
 #'   Only these rules are considered, subject to the other filters. NULL (default)
 #'   considers all eligible rules.
+#' @param taxon_keys Optional non-empty character or numeric vector of taxon
+#'   identifiers. Only rules whose own \code{taxonKey} is listed are considered,
+#'   subject to the other filters. NULL (default) considers all eligible taxa.
+#'   Numeric GBIF keys and alphanumeric identifiers are supported.
 #'
 #' @return A cleaned download `data.frame()` of class \code{rule_download}.
-#'   Plotting metadata retains coordinates, matched rule IDs and rule geometries
-#'   from the cleaning run, including records removed by \code{rm_suspicious}.
+#'   Plotting metadata retains coordinates, matched rule IDs, taxon keys and
+#'   available names, and rule geometries from the cleaning run, including
+#'   records removed by \code{rm_suspicious}.
 #'   \code{is_annotated} indicates any selected match; \code{is_suspicious}
 #'   indicates a SUSPICIOUS match among the selected rules. \code{matched_annotations}
 #'   contains the matched selected terms separated by semicolons, or NA.
@@ -29,8 +34,10 @@
 #' annotation types are not evaluated.
 #' If project_id is provided, only rules belonging to those project(s) will be used.
 #' A warning identifies requested rule IDs that are not eligible for the download
-#' and the annotation, project or vote filters. An eligible rule may still
+#' and the annotation, taxon, project or vote filters. An eligible rule may still
 #' match no records. Select additional annotation types explicitly when needed.
+#' \code{taxon_keys} filters rules, not download records. A selected higher-rank
+#' rule can still match descendant records when \code{use_higher_taxonomy} is TRUE.
 #' When use_higher_taxonomy is TRUE, rules can match records at any taxonomic level present in the download.
 #' The columns \code{taxonKey}, \code{decimalLongitude} and
 #' \code{decimalLatitude} are required. Missing higher-taxonomy columns trigger
@@ -69,6 +76,9 @@
 #' # Use only specific rules
 #' clean_download(d, rule_ids = c(514073, 514099))
 #'
+#' # Use only rules for these taxon keys
+#' clean_download(d, taxon_keys = c(212, 2435099))
+#'
 #' # Alternatively, download and import by key
 #' clean_download(key = "0026589-261118162104854")
 #' 
@@ -95,7 +105,8 @@ clean_download <- function(d = NULL,
                            exclude_contested = FALSE,
                            key = NULL,
                            annotations = "SUSPICIOUS",
-                           rule_ids = NULL) {
+                           rule_ids = NULL,
+                           taxon_keys = NULL) {
   if (!is.character(annotations) || length(annotations) == 0L ||
       anyNA(annotations) || any(!nzchar(trimws(annotations)))) {
     stop("annotations must be a non-empty character vector of annotation terms.", call. = FALSE)
@@ -125,6 +136,16 @@ clean_download <- function(d = NULL,
       stop("rule_ids must be a non-empty vector or list of positive integer IDs.", call. = FALSE)
     }
     rule_ids <- unique(as.integer(rule_ids))
+  }
+  if (!is.null(taxon_keys)) {
+    if (!(is.character(taxon_keys) || is.numeric(taxon_keys)) ||
+        length(taxon_keys) == 0L || anyNA(taxon_keys) ||
+        (is.numeric(taxon_keys) &&
+         any(!is.finite(taxon_keys) | taxon_keys != floor(taxon_keys))) ||
+        (is.character(taxon_keys) && any(!nzchar(trimws(taxon_keys))))) {
+      stop("taxon_keys must be a non-empty character or numeric vector of taxon identifiers.", call. = FALSE)
+    }
+    taxon_keys <- unique(trimws(as.character(taxon_keys)))
   }
   if (is.null(d) && is.null(key)) {
     stop("Supply either d or key.", call. = FALSE)
@@ -215,8 +236,10 @@ clean_download <- function(d = NULL,
     unique()
   
   # Get selected annotations for all taxon keys in the dataset
-  suspicious_annotations <- get_suspicious_annotations(d_clean, project_id = project_id, use_higher_taxonomy = use_higher_taxonomy, min_support = min_support, exclude_contested = exclude_contested, annotations = annotations, rule_ids = rule_ids)
+  suspicious_annotations <- get_suspicious_annotations(d_clean, project_id = project_id, use_higher_taxonomy = use_higher_taxonomy, min_support = min_support, exclude_contested = exclude_contested, annotations = annotations, rule_ids = rule_ids, taxon_keys = taxon_keys)
   rule_matches <- attr(suspicious_annotations, "rule_matches")
+  plot_rules <- attr(suspicious_annotations, "rule_geometries")
+  plot_rules$taxon_name <- rule_download_taxon_names(d, plot_rules$taxon_key)
 
   plot_points <- d_org |>
     dplyr::select(record_id, decimalLongitude, decimalLatitude) |>
@@ -261,7 +284,7 @@ clean_download <- function(d = NULL,
   attr(rule_download, "plot_data") <- list(
     points = plot_points,
     matches = plot_matches,
-    rules = attr(suspicious_annotations, "rule_geometries"),
+    rules = plot_rules,
     rm_suspicious = rm_suspicious,
     annotations = annotations
   )
@@ -269,7 +292,50 @@ clean_download <- function(d = NULL,
   rule_download
 }
 
-get_suspicious_annotations <- function(d, project_id = NULL, use_higher_taxonomy = TRUE, min_support = NULL, exclude_contested = FALSE, annotations = "SUSPICIOUS", rule_ids = NULL) {
+rule_download_taxon_names <- function(download, taxon_keys) {
+  if (length(taxon_keys) == 0L) return(character())
+
+  rank_columns <- c(
+    kingdomKey = "kingdom", phylumKey = "phylum", classKey = "class",
+    orderKey = "order", familyKey = "family", genusKey = "genus",
+    speciesKey = "species"
+  )
+  collect_names <- function(key_column, name_column) {
+    if (!all(c(key_column, name_column) %in% names(download))) return(NULL)
+    keys <- as.character(download[[key_column]])
+    keep <- !is.na(keys) & keys %in% taxon_keys
+    names <- trimws(as.character(download[[name_column]][keep]))
+    keys <- keys[keep]
+    keep <- !is.na(names) & nzchar(names)
+    unique(data.frame(taxon_key = keys[keep], taxon_name = names[keep]))
+  }
+  rank_names <- dplyr::bind_rows(lapply(names(rank_columns), function(key_column) {
+    collect_names(key_column, rank_columns[[key_column]])
+  }))
+  exact_names <- collect_names("taxonKey", "scientificName")
+
+  resolve_names <- function(names) {
+    if (is.null(names) || nrow(names) == 0L) {
+      return(data.frame(taxon_key = character(), taxon_name = character()))
+    }
+    names |>
+      dplyr::distinct(.data$taxon_key, .data$taxon_name) |>
+      dplyr::group_by(.data$taxon_key) |>
+      dplyr::summarise(
+        taxon_name = if (dplyr::n() == 1L) dplyr::first(.data$taxon_name) else NA_character_,
+        .groups = "drop"
+      )
+  }
+  rank_names <- resolve_names(rank_names)
+  exact_names <- resolve_names(exact_names)
+  rank_index <- match(taxon_keys, rank_names$taxon_key)
+  exact_index <- match(taxon_keys, exact_names$taxon_key)
+  exact <- exact_names$taxon_name[exact_index]
+  rank <- rank_names$taxon_name[rank_index]
+  ifelse(!is.na(exact), exact, rank)
+}
+
+get_suspicious_annotations <- function(d, project_id = NULL, use_higher_taxonomy = TRUE, min_support = NULL, exclude_contested = FALSE, annotations = "SUSPICIOUS", rule_ids = NULL, taxon_keys = NULL) {
   # Get unique taxon keys from the dataset
   unique_taxon_keys <- unique(d$taxonKey[!is.na(d$taxonKey)])
   
@@ -287,6 +353,10 @@ get_suspicious_annotations <- function(d, project_id = NULL, use_higher_taxonomy
     
     # Remove NA values and use expanded set
     unique_taxon_keys <- unique(all_taxonomy_keys[!is.na(all_taxonomy_keys)])
+  }
+
+  if (!is.null(taxon_keys)) {
+    unique_taxon_keys <- unique_taxon_keys[as.character(unique_taxon_keys) %in% taxon_keys]
   }
   
   # Fetch every page for each taxon and requested project.
@@ -389,7 +459,7 @@ get_suspicious_annotations <- function(d, project_id = NULL, use_higher_taxonomy
         has_conflict = FALSE
       )
     attr(result, "rule_matches") <- tibble::tibble(record_id = character(), rule_id = integer())
-    attr(result, "rule_geometries") <- tibble::tibble(rule_id = integer(), geometry = character(), annotation = character())
+    attr(result, "rule_geometries") <- tibble::tibble(rule_id = integer(), geometry = character(), annotation = character(), taxon_key = character())
     return(result)
   }
   
@@ -670,7 +740,8 @@ get_suspicious_annotations <- function(d, project_id = NULL, use_higher_taxonomy
   attr(summary_results, "rule_matches") <- matches
   attr(summary_results, "rule_geometries") <- all_rules |>
     dplyr::filter(.data$id %in% matches$rule_id) |>
-    dplyr::transmute(rule_id = .data$id, geometry = .data$geometry, annotation = .data$annotation) |>
+    dplyr::transmute(rule_id = .data$id, geometry = .data$geometry, annotation = .data$annotation,
+                     taxon_key = as.character(.data$taxonKey)) |>
     dplyr::distinct()
   return(summary_results)
 }

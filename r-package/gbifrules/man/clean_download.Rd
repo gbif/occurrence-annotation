@@ -14,7 +14,8 @@ clean_download(
   exclude_contested = FALSE,
   key = NULL,
   annotations = "SUSPICIOUS",
-  rule_ids = NULL
+  rule_ids = NULL,
+  taxon_keys = NULL
 )
 }
 \arguments{
@@ -44,11 +45,17 @@ Defaults to \code{"SUSPICIOUS"}. Custom project vocabulary terms are supported.}
 \item{rule_ids}{Optional non-empty vector or list of positive rule IDs.
 Only these rules are considered, subject to the other filters. NULL (default)
 considers all eligible rules.}
+
+\item{taxon_keys}{Optional non-empty character or numeric vector of taxon
+identifiers. Only rules whose own \code{taxonKey} is listed are considered,
+subject to the other filters. NULL (default) considers all eligible taxa.
+Numeric GBIF keys and alphanumeric identifiers are supported.}
 }
 \value{
 A cleaned download `data.frame()` of class \code{rule_download}.
-  Plotting metadata retains coordinates, matched rule IDs and rule geometries
-  from the cleaning run, including records removed by \code{rm_suspicious}.
+  Plotting metadata retains coordinates, matched rule IDs, taxon keys and
+  available names, and rule geometries from the cleaning run, including
+  records removed by \code{rm_suspicious}.
   \code{is_annotated} indicates any selected match; \code{is_suspicious}
   indicates a SUSPICIOUS match among the selected rules. \code{matched_annotations}
   contains the matched selected terms separated by semicolons, or NA.
@@ -58,8 +65,10 @@ Removes records matching any selected annotation rule by default. Other
 annotation types are not evaluated.
 If project_id is provided, only rules belonging to those project(s) will be used.
 A warning identifies requested rule IDs that are not eligible for the download
-and the annotation, project or vote filters. An eligible rule may still
+and the annotation, taxon, project or vote filters. An eligible rule may still
 match no records. Select additional annotation types explicitly when needed.
+\code{taxon_keys} filters rules, not download records. A selected higher-rank
+rule can still match descendant records when \code{use_higher_taxonomy} is TRUE.
 When use_higher_taxonomy is TRUE, rules can match records at any taxonomic level present in the download.
 The columns \code{taxonKey}, \code{decimalLongitude} and
 \code{decimalLatitude} are required. Missing higher-taxonomy columns trigger
@@ -95,6 +104,9 @@ clean_download(d, annotations = c("SUSPICIOUS", "INTRODUCED"))
 
 # Use only specific rules
 clean_download(d, rule_ids = c(514073, 514099))
+
+# Use only rules for these taxon keys
+clean_download(d, taxon_keys = c(212, 2435099))
 
 # Alternatively, download and import by key
 clean_download(key = "0026589-261118162104854")

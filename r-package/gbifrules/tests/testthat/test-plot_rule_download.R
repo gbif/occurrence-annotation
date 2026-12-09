@@ -435,6 +435,90 @@ test_that("cleaned download plots removed and retained records by annotation", {
   expect_s3_class(p + ggplot2::labs(title = "Custom"), "ggplot")
 })
 
+test_that("captions identify matched rule taxa using offline download names", {
+  skip_if_not(utils::packageVersion("testthat") >= "3.1.7")
+  fixture <- plot_download_fixture()
+  rules <- fixture$rules[c(1, 1, 1), ]
+  rules$id <- c(101L, 102L, 103L)
+  rules$taxonKey <- c("8P4G", "LV7", "64BRL")
+  download <- plot_complete_download(data.frame(
+    taxonKey = c("8P4G", "64BRL", "64BRL"),
+    speciesKey = c("8P4G", "64BRL", "64BRL"),
+    species = c("Acacia <dealbata>", "Acacia saligna", "Acacia saligna"),
+    genusKey = "LV7", genus = "Acacia",
+    scientificName = c("Acacia <dealbata> Link", "Acacia saligna", "Acacia saligna"),
+    decimalLongitude = c(0, 0, 4), decimalLatitude = 0
+  ))
+  local_mocked_bindings(get_rule = function(taxonKey, ...) {
+    rules[rules$taxonKey == as.character(taxonKey), ]
+  })
+
+  cleaned <- clean_download(download)
+  expect_equal(nrow(cleaned), 1)
+  metadata <- attr(cleaned, "plot_data")
+  rule_names <- stats::setNames(metadata$rules$taxon_name, metadata$rules$taxon_key)
+  expect_equal(unname(rule_names[c("8P4G", "64BRL", "LV7")]),
+               c("Acacia <dealbata> Link", "Acacia saligna", "Acacia"))
+  path <- tempfile(fileext = ".pdf")
+  on.exit(unlink(path))
+  grDevices::pdf(path)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  caption <- plot(cleaned)$labels$caption
+  expect_match(caption, paste0(
+    "Rule #101 (SUSPICIOUS): 1 annotated record<br>",
+    "Taxon: Acacia &lt;dealbata&gt; Link (taxonKey: 8P4G)"
+  ), fixed = TRUE)
+  expect_match(caption, paste0(
+    "Rule #102 (SUSPICIOUS): 2 annotated records<br>",
+    "Taxon: Acacia (taxonKey: LV7)"
+  ), fixed = TRUE)
+  expect_match(caption, "Taxon: Acacia &lt;dealbata&gt; Link (taxonKey: 8P4G)", fixed = TRUE)
+  expect_match(caption, "Taxon: Acacia saligna (taxonKey: 64BRL)", fixed = TRUE)
+  expect_match(caption, "Taxon: Acacia (taxonKey: LV7)", fixed = TRUE)
+
+  download$species[3] <- "Conflicting name"
+  download$genus <- NA_character_
+  cleaned <- clean_download(download)
+  metadata <- attr(cleaned, "plot_data")
+  expect_equal(metadata$rules$taxon_name[metadata$rules$taxon_key == "64BRL"], "Acacia saligna")
+  expect_true(is.na(metadata$rules$taxon_name[metadata$rules$taxon_key == "LV7"]))
+  expect_match(plot(cleaned)$labels$caption, "Taxon: Acacia saligna (taxonKey: 64BRL)", fixed = TRUE)
+
+  download$scientificName[3] <- "Different species"
+  cleaned <- clean_download(download)
+  metadata <- attr(cleaned, "plot_data")
+  expect_true(is.na(metadata$rules$taxon_name[metadata$rules$taxon_key == "64BRL"]))
+  caption <- plot(cleaned)$labels$caption
+  expect_match(caption, "Taxon: Name unavailable (taxonKey: 64BRL)", fixed = TRUE)
+  expect_match(caption, "Taxon: Name unavailable (taxonKey: LV7)", fixed = TRUE)
+
+  metadata$rules$taxon_key <- NULL
+  metadata$rules$taxon_name <- NULL
+  attr(cleaned, "plot_data") <- metadata
+  expect_match(plot(cleaned)$labels$caption,
+               "Taxon: Name unavailable (taxonKey: unavailable)", fixed = TRUE)
+})
+
+test_that("taxon names use exact scientificName or the matching rank", {
+  download <- data.frame(
+    taxonKey = c("CQ4M", "CQ4M"),
+    scientificName = c("Example species L.", "Example species L."),
+    speciesKey = c("CQ4M", "CQ4M"), species = c("Example species", "Example species")
+  )
+  expect_equal(rule_download_taxon_names(download, c("CQ4M", "missing")),
+               c("Example species L.", NA_character_))
+  download$scientificName[2] <- "Different species"
+  expect_equal(rule_download_taxon_names(download, "CQ4M"), "Example species")
+  download$species[2] <- "Different species"
+  expect_true(is.na(rule_download_taxon_names(download, "CQ4M")))
+
+  download$taxonKey <- "child"
+  download$speciesKey <- "parent"
+  download$species <- NA_character_
+  download$scientificName <- "Example species subsp. child"
+  expect_true(is.na(rule_download_taxon_names(download, "parent")))
+})
+
 test_that("plotting respects retained suspicious records and zero matches", {
   skip_if_not(utils::packageVersion("testthat") >= "3.1.7")
   fixture <- plot_download_fixture()

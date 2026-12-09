@@ -35,6 +35,9 @@ clean_download(d, annotations = c("SUSPICIOUS", "INTRODUCED"))
 # Restrict cleaning to specific rules (subject to the other filters)
 clean_download(d, rule_ids = c(514073, 514099))
 
+# Restrict cleaning to rules for specific taxon keys
+clean_download(d, taxon_keys = c(212, 2435099))
+
 # Keep matching records and add flags and matched annotation terms
 clean_download(d, annotations = c("SUSPICIOUS", "INTRODUCED"), rm_suspicious = FALSE)
 
@@ -61,9 +64,15 @@ flags a selected SUSPICIOUS match, and `matched_annotations` lists matching
 selected terms. Records without coordinates are excluded.
 
 `rule_ids` restricts the rules considered and intersects with the annotation,
-project and vote filters. Select additional annotation types explicitly when
+taxon, project and vote filters. Select additional annotation types explicitly when
 needed. A warning lists requested IDs that are not eligible for the download
 and filters; an eligible rule may still match no records.
+
+`taxon_keys` restricts the taxon keys of rules considered, not the download
+records themselves. It intersects with the other filters and supports numeric
+GBIF keys or alphanumeric identifiers from the same checklist as the rules.
+With higher-taxonomy matching enabled, a selected higher-rank rule can still
+match descendant records.
 
 `taxonKey`, `decimalLongitude`, and `decimalLatitude` are required.
 `clean_download()` warns if higher-taxonomy columns are missing when
@@ -189,8 +198,11 @@ The plot uses metadata saved by `clean_download()`. Points and matching rule
 polygons use the selected annotation colors; records matching multiple selected
 types have a separate color. Points without a selected match are blue and
 labelled "No Annotation", even though unselected annotation types are not
-evaluated. The caption lists matched rules with their annotation types and
-summarizes removed records; the
+evaluated. The caption lists matched rules with their annotation types, taxon
+keys and names available in the download. It uses `scientificName` for an
+exact `taxonKey` match, or the corresponding higher-taxonomy name column.
+Missing or conflicting names are shown as unavailable; no online lookup is made.
+It summarizes removed records; the
 subtitle shows the percentage of checked records matching selected types. The metadata
 describes the original cleaning run even if the returned data is subsequently
 modified.
