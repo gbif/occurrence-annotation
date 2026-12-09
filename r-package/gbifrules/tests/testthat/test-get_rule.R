@@ -1,3 +1,23 @@
+test_that("rule taxon keys have a consistent character type", {
+  skip_if_not(utils::packageVersion("testthat") >= "3.1.7")
+  local_mocked_bindings(
+    gbifrules_get = function(url, query, ...) {
+      if (query$taxonKey == "missing") return(list())
+      list(list(id = 1L, taxonKey = if (query$taxonKey == "42") 42L else "CQ4M"))
+    },
+    gbifrules_get_id = function(url) list(id = 2L, taxonKey = 42L)
+  )
+
+  empty <- get_rule(taxonKey = "missing")
+  numeric <- get_rule(taxonKey = "42")
+  alpha <- get_rule(taxonKey = "CQ4M")
+  by_id <- get_rule(id = 2)
+  expect_type(empty$taxonKey, "character")
+  expect_identical(numeric$taxonKey, "42")
+  expect_identical(alpha$taxonKey, "CQ4M")
+  expect_identical(by_id$taxonKey, "42")
+  expect_identical(dplyr::bind_rows(empty, numeric, alpha)$taxonKey, c("42", "CQ4M"))
+})
 
 test_that("test get rule works as expected", {
   skip_on_cran()
@@ -19,6 +39,7 @@ test_that("test get rule works as expected", {
                      datasetKey=NULL)
     }
     expect_s3_class(r1,"tbl_df")
+    expect_s3_class(r1,"gbifrules_rules")
     expect_equal(nrow(r1),1)
     expect_true(all(r1$taxonKey == -999999))
     expect_true(all(r1$annotation == "SUSPICIOUS"))

@@ -5,7 +5,8 @@
 #' @param offset Number of rules to skip. Defaults to 0.
 #' @param ... Filters supported by the rule-list API, including `taxonKey`, `datasetKey`, `rulesetId`, `projectId`, `basisOfRecord`, `basisOfRecordNegated`, `yearRange`, `geometry`, `createdBy`, `supportedBy`, `contestedBy`, and `comment`. Filters can be combined.
 #'
-#' @return a tibble of rules 
+#' @return A tibble of rules with class \code{gbifrules_rules}. The
+#'   \code{taxonKey} column is character, including for numeric identifiers.
 #' @export
 #'
 #' @examples
@@ -63,7 +64,7 @@ get_rule <- function(id=NULL,limit=NULL,offset=NULL,...) {
   # Define expected columns with their default types
   expected_columns <- list(
     id = integer(),
-    taxonKey = integer(), 
+    taxonKey = character(),
     datasetKey = character(),
     geometry = character(),
     annotation = character(),
@@ -85,6 +86,7 @@ get_rule <- function(id=NULL,limit=NULL,offset=NULL,...) {
   if(length(r) == 0) {
     # Return empty tibble with all expected columns
     result <- tibble::tibble(!!!expected_columns)
+    class(result) <- c("gbifrules_rules", class(result))
     return(result[0, ])
   }
   
@@ -140,6 +142,8 @@ get_rule <- function(id=NULL,limit=NULL,offset=NULL,...) {
   
   # Reorder columns to match expected schema
   result <- result[, names(expected_columns), drop = FALSE]
+  result$taxonKey <- as.character(result$taxonKey)
+  class(result) <- c("gbifrules_rules", class(result))
   
   result
   

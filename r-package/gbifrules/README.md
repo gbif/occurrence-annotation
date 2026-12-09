@@ -26,8 +26,20 @@ library(rgbif)
 d <- occ_download_get('0004693-260120142942310') %>%
   occ_download_import()
 
-# Clean the download using all available annotation rules
+# Clean using SUSPICIOUS annotation rules (the default)
 clean_download(d)
+
+# Remove records matching any selected annotation type
+clean_download(d, annotations = c("SUSPICIOUS", "INTRODUCED"))
+
+# Restrict cleaning to specific rules (subject to the other filters)
+clean_download(d, rule_ids = c(514073, 514099))
+
+# Keep matching records and add flags and matched annotation terms
+clean_download(d, annotations = c("SUSPICIOUS", "INTRODUCED"), rm_suspicious = FALSE)
+
+# Or download, import and clean directly from a GBIF download key
+clean_download(key = "0026589-261118162104854")
 
 # Filter your data using only rules from a specific project:
 clean_download(d, project_id = 1)
@@ -41,7 +53,28 @@ clean_download(d, project_id = c(1, 2, 3))
 1. **Fetches rules** from the GBIF API for taxon keys in your data
 2. **Applies spatial filters** using polygon geometries from annotation rules
 3. **Evaluates additional criteria** like basisOfRecord and datasetKey if specified
-4. **Returns cleaned data** with suspicious records removed or flagged
+4. **Returns cleaned data** with records matching selected types removed or flagged
+
+`annotations` defaults to `"SUSPICIOUS"`. When `rm_suspicious = FALSE`, selected
+matches are retained. `is_annotated` flags any selected match, `is_suspicious`
+flags a selected SUSPICIOUS match, and `matched_annotations` lists matching
+selected terms. Records without coordinates are excluded.
+
+`rule_ids` restricts the rules considered and intersects with the annotation,
+project and vote filters. Select additional annotation types explicitly when
+needed. A warning lists requested IDs that are not eligible for the download
+and filters; an eligible rule may still match no records.
+
+`taxonKey`, `decimalLongitude`, and `decimalLatitude` are required.
+`clean_download()` warns if higher-taxonomy columns are missing when
+`use_higher_taxonomy = TRUE`, or if `basisOfRecord`, `datasetKey`, or `year`
+are missing. Rules for missing taxonomic ranks cannot match; rules constrained
+by missing condition columns are applied without those constraints and may
+match incorrectly. Use a download containing the missing columns, such as a
+Darwin Core Archive. Column presence does not guarantee complete values.
+
+When using `key`, the downloaded archive is stored in the R session's
+temporary directory.
 
 ## Creating Annotation Rules
 
@@ -119,6 +152,48 @@ get_rule(id = 1)
 support_rule(id = 1)
 contest_rule(id = 1)
 ```
+
+### Plotting Rules
+
+```r
+# Plot translucent rule polygons over an offline world map
+# The title looks up the scientific name and authorship through the GBIF API
+# and the subtitle counts the rules returned in this page
+rules <- get_rule(taxonKey = "CQ4M")
+plot(rules)
+# Very small rule polygons are also marked with annotation-colored dots
+# Single-rule plots also show dataset, basis of record, year and project filters
+# Rules with dataset, basis-of-record, year or negation criteria are labelled "Complex rule"
+# Dataset titles and project names are looked up via the API; keys and IDs
+# remain visible if a lookup fails
+# Zoom to the rule geometries instead of the default global view
+plot(rules, zoom = TRUE)
+# Optionally change polygon opacity (0 = transparent, 1 = opaque)
+plot(rules, alpha = 0.6)
+# Customize the returned ggplot, including its caption
+plot(rules) + ggplot2::theme(
+  plot.caption = ggtext::element_markdown(size = 10, hjust = 0)
+)
+```
+
+### Plotting Cleaned Downloads
+
+```r
+# Show records checked, including those removed by SUSPICIOUS rules
+cleaned <- clean_download(d)
+plot(cleaned)
+plot(cleaned, zoom = TRUE)
+```
+
+The plot uses metadata saved by `clean_download()`. Points and matching rule
+polygons use the selected annotation colors; records matching multiple selected
+types have a separate color. Points without a selected match are blue and
+labelled "No Annotation", even though unselected annotation types are not
+evaluated. The caption lists matched rules with their annotation types and
+summarizes removed records; the
+subtitle shows the percentage of checked records matching selected types. The metadata
+describes the original cleaning run even if the returned data is subsequently
+modified.
 
 ## Related Resources
 

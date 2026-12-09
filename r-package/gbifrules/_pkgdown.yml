@@ -71,6 +71,12 @@ reference:
     - clean_download
     - annotate_download
 
+  - title: "Visualization"
+    desc: "Plot annotation rules and cleaned downloads"
+    contents:
+    - plot.gbifrules_rules
+    - plot.rule_download
+
 navbar:
   structure:
     left:  [home, reference, news]

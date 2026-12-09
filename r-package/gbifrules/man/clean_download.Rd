@@ -2,24 +2,30 @@
 % Please edit documentation in R/clean_download.R
 \name{clean_download}
 \alias{clean_download}
-\title{Clean a GBIF download of suspicious records using complex rules}
+\title{Clean a GBIF download using annotation rules}
 \usage{
 clean_download(
-  d,
+  d = NULL,
   rm_suspicious = TRUE,
   handle_conflicts = "favor_suspicious",
   project_id = NULL,
   use_higher_taxonomy = TRUE,
   min_support = NULL,
-  exclude_contested = FALSE
+  exclude_contested = FALSE,
+  key = NULL,
+  annotations = "SUSPICIOUS",
+  rule_ids = NULL
 )
 }
 \arguments{
-\item{d}{a GBIF download in DWCA format}
+\item{d}{An imported GBIF download as a data frame. Supply either \code{d}
+or \code{key}, but not both.}
 
-\item{rm_suspicious}{removes records with suspicious annotations}
+\item{rm_suspicious}{If TRUE, remove records matching any selected annotation.
+The name is retained for compatibility; the default selection is SUSPICIOUS.}
 
-\item{handle_conflicts}{how to handle conflicting annotations}
+\item{handle_conflicts}{Legacy argument; matching selected rules are combined
+per record and all matched annotation terms are retained.}
 
 \item{project_id}{optional project ID(s) to filter rules by specific project(s). Can be a single ID or vector of IDs.}
 
@@ -28,15 +34,43 @@ clean_download(
 \item{min_support}{integer; minimum number of supports required for a rule to be applied. NULL (default) means no minimum. Only rules with at least this many supports will be used.}
 
 \item{exclude_contested}{logical; if TRUE, exclude any rules that have been contested (downvoted). Default is FALSE.}
+
+\item{key}{Optional GBIF download key. The archive is downloaded to
+the R session's temporary directory and imported with rgbif.}
+
+\item{annotations}{Non-empty character vector of annotation terms to match.
+Defaults to \code{"SUSPICIOUS"}. Custom project vocabulary terms are supported.}
+
+\item{rule_ids}{Optional non-empty vector or list of positive rule IDs.
+Only these rules are considered, subject to the other filters. NULL (default)
+considers all eligible rules.}
 }
 \value{
-A cleaned download `data.frame()`
+A cleaned download `data.frame()` of class \code{rule_download}.
+  Plotting metadata retains coordinates, matched rule IDs and rule geometries
+  from the cleaning run, including records removed by \code{rm_suspicious}.
+  \code{is_annotated} indicates any selected match; \code{is_suspicious}
+  indicates a SUSPICIOUS match among the selected rules. \code{matched_annotations}
+  contains the matched selected terms separated by semicolons, or NA.
 }
 \description{
-Removes records that have been marked as suspicious by annotation users using complex rules.
-Only filters based on SUSPICIOUS annotations, ignoring other annotation types.
+Removes records matching any selected annotation rule by default. Other
+annotation types are not evaluated.
 If project_id is provided, only rules belonging to those project(s) will be used.
+A warning identifies requested rule IDs that are not eligible for the download
+and the annotation, project or vote filters. An eligible rule may still
+match no records. Select additional annotation types explicitly when needed.
 When use_higher_taxonomy is TRUE, rules can match records at any taxonomic level present in the download.
+The columns \code{taxonKey}, \code{decimalLongitude} and
+\code{decimalLatitude} are required. Missing higher-taxonomy columns trigger
+a warning when higher-taxonomy matching is enabled. Missing \code{basisOfRecord},
+\code{datasetKey} or \code{year} columns also trigger a warning: rules
+constrained by those fields will be applied without the missing constraints.
+Use a download containing the missing fields, such as a Darwin Core Archive.
+Column presence alone does not guarantee values are available for every record.
+Taxon identifiers must use the same checklist as the rules; identifiers are
+not translated between checklists. Plotting shows rules that matched at least
+one record, not every rule considered for the taxon.
 }
 \examples{
 \dontrun{
@@ -54,6 +88,16 @@ occ_download(
 d <- occ_download_get('0004693-260120142942310') \%>\%
  occ_download_import()
 
+clean_download(d)
+
+# Remove records matching either selected annotation type
+clean_download(d, annotations = c("SUSPICIOUS", "INTRODUCED"))
+
+# Use only specific rules
+clean_download(d, rule_ids = c(514073, 514099))
+
+# Alternatively, download and import by key
+clean_download(key = "0026589-261118162104854")
 
 # Clean using only rules from a specific project
 clean_download(d, project_id = 1)

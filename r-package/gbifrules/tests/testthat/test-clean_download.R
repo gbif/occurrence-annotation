@@ -738,7 +738,10 @@ test_that("clean_download warns when all rules filtered by vote requirements", {
     taxonKey = c(-1000, -1000),
     decimalLongitude = c(20, 25),
     decimalLatitude = c(45, 42),
-    basisOfRecord = c("HUMAN_OBSERVATION", "HUMAN_OBSERVATION")
+    basisOfRecord = c("HUMAN_OBSERVATION", "HUMAN_OBSERVATION"),
+    kingdomKey = NA_integer_, phylumKey = NA_integer_, classKey = NA_integer_,
+    orderKey = NA_integer_, familyKey = NA_integer_, genusKey = NA_integer_,
+    speciesKey = NA_integer_, datasetKey = NA_character_, year = NA_integer_
   )
   
   # Expect warning when min_support filters out all rules

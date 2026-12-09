@@ -16,7 +16,8 @@ get_rule(id = NULL, limit = NULL, offset = NULL, ...)
 \item{...}{Filters supported by the rule-list API, including `taxonKey`, `datasetKey`, `rulesetId`, `projectId`, `basisOfRecord`, `basisOfRecordNegated`, `yearRange`, `geometry`, `createdBy`, `supportedBy`, `contestedBy`, and `comment`. Filters can be combined.}
 }
 \value{
-a tibble of rules
+A tibble of rules with class \code{gbifrules_rules}. The
+  \code{taxonKey} column is character, including for numeric identifiers.
 }
 \description{
 Get rules
@@ -27,7 +28,7 @@ Get rules
 get_rule(taxonKey = "CQ4M")
 
 # Combine taxon and project filters
-get_rule(taxonKey = "CQ4M", projectId = 1)
+get_rule(taxonKey = "CQ4M", projectId = 10)
 
 # Match either basis of record and a rule year range
 get_rule(
@@ -42,6 +43,7 @@ get_rule(
 )
 
 # Fetch later pages when more than 100 rules match
+# Probably will be zero since there are unlikely to be so many rules
 get_rule(taxonKey = "CQ4M", limit = 100, offset = 100)
 
 get_rule()
