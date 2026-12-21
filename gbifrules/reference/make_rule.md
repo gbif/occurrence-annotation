@@ -20,6 +20,8 @@ make_rule(
   createdBy = NULL,
   deleted = NULL,
   deletedBy = NULL,
+  checklistKey = NULL,
+  checklistDoi = NULL,
   user = NULL,
   pwd = NULL,
   ...
@@ -30,7 +32,10 @@ make_rule(
 
 - taxonKey:
 
-  (integer) GBIF taxonKey for which rule applies to (required).
+  (character or integer) Taxon identifier for which the rule applies
+  (required). The default COL Extended Release checklist uses
+  alphanumeric identifiers such as "CQ4M". For GBIF backbone keys,
+  provide the matching checklistKey.
 
 - geometry:
 
@@ -92,6 +97,18 @@ make_rule(
 
   (character) Optional user ID who deleted the rule.
 
+- checklistKey:
+
+  (character) Optional GBIF checklist dataset UUID. Defaults to COL
+  Extended Release UUID ("7ddf754f-d193-4cc9-b351-99906754a03b") if not
+  provided.
+
+- checklistDoi:
+
+  (character) Optional DOI for the checklist dataset. If not provided
+  and checklistKey is the COL UUID, the current DOI will be fetched
+  automatically from the GBIF API.
+
 - user:
 
   (character) Optional username for authentication. Defaults to
@@ -116,7 +133,8 @@ rule.
 Creates a new annotation rule via the GBIF annotation service API. The
 rule defines a geographic area (via WKT geometry) and taxonomic scope
 (via taxonKey) where occurrences should be flagged with the specified
-annotation type.
+annotation type. Since the default checklist is COL Extended Release,
+use a COL XR alphanumeric identifier such as "CQ4M".
 
 The `annotation` parameter must be from the controlled vocabulary (e.g.,
 "SUSPICIOUS", "INTRODUCED", "NATIVE").
@@ -124,24 +142,39 @@ The `annotation` parameter must be from the controlled vocabulary (e.g.,
 The `basisOfRecord` parameter accepts a character vector that will be
 serialized as a JSON array in the API request.
 
+By default, rules are automatically tagged with the Catalogue of Life
+(COL) Extended Release checklist. The `checklistKey` defaults to the COL
+UUID, and the `checklistDoi` is fetched dynamically from the GBIF API to
+ensure it reflects the current COL release. These defaults can be
+overridden by providing explicit values.
+
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
-# Simple rule with required parameters
+# Simple rule using a COL XR alphanumeric taxon identifier
 make_rule(
-  taxonKey = 1,
+  taxonKey = "CQ4M",
   geometry = "POLYGON ((30 10, 40 40, 20 40, 10 20, 30 10))", 
   annotation = "NATIVE"
 )
 
 # Complex rule with basis of record filter
 make_rule(
-  taxonKey = 12345,
+  taxonKey = "CQ4M",
   geometry = "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))",
   annotation = "SUSPICIOUS",
   basisOfRecord = c("MACHINE_OBSERVATION", "HUMAN_OBSERVATION"),
   createdBy = "user@example.com"
+)
+
+# Override with custom checklist
+make_rule(
+  taxonKey = "custom-taxon-id",
+  geometry = "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))",
+  annotation = "NATIVE",
+  checklistKey = "custom-uuid",
+  checklistDoi = "10.custom/doi"
 )
 } # }
 ```

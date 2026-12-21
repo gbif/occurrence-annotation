@@ -31,7 +31,10 @@ update_rule(
 
 - taxonKey:
 
-  (integer) GBIF taxonKey for which rule applies to.
+  (character or integer) Taxon identifier for the rule. For rules using
+  the default COL Extended Release checklist, use an alphanumeric COL XR
+  identifier such as "CQ4M". Numeric GBIF backbone keys are supported
+  when the rule's checklist matches.
 
 - geometry:
 

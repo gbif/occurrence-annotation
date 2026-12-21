@@ -12,9 +12,6 @@ the [GBIF Annotation Web UI](https://labs.gbif.org/annotations/).
 ## Installation
 
 ``` r
-# CRAN version 
-install.packages("gbifrules")
-# Install development version
 pak::pak("gbif/occurrence-annotation/r-package/gbifrules")
 ```
 
@@ -27,7 +24,7 @@ library(gbifrules)
 library(rgbif)
 # Ambystoma mexicanum
 # make a fresh download using rgbif
-# occ_download(pred("taxonKey" ,"2431950"))
+# occ_download(pred("scientificName", "Ambystoma mexicanum"))
 
 # Download occurrence data from GBIF
 d <- occ_download_get('0004693-260120142942310') %>%
@@ -77,7 +74,7 @@ usethis::edit_r_environ()
 ``` r
 # Create a rule flagging occurrences as suspicious in a specific area
 make_rule(
-  taxonKey = 431950,  # Ambystoma mexicanum (axolotl)
+  taxonKey = "CQ4M",  # COL XR alphanumeric taxon identifier
   geometry = "POLYGON((5 50, 10 50, 10 55, 5 55, 5 50))",
   annotation = "SUSPICIOUS"
 )
@@ -88,7 +85,7 @@ make_rule(
 ``` r
 # Flag only machine observations as suspicious
 make_rule(
-  taxonKey = 431950,
+  taxonKey = "CQ4M",
   geometry = "POLYGON((5 50, 10 50, 10 55, 5 55, 5 50))",
   annotation = "SUSPICIOUS",
   basisOfRecord = c("MACHINE_OBSERVATION"),
@@ -109,7 +106,7 @@ project_id <- project$id
 
 # 2. Add rules to the project
 make_rule(
-  taxonKey = 431950,
+  taxonKey = "CQ4M",
   geometry = "POLYGON((5 50, 10 50, 10 55, 5 55, 5 50))",
   annotation = "SUSPICIOUS",
   projectId = project_id

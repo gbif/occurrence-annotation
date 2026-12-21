@@ -24,7 +24,7 @@ get_rule_metrics(
 
 - taxonKey:
 
-  (integer) Optional taxon key to filter by.
+  (integer or character) Optional taxon key to filter by.
 
 - datasetKey:
 

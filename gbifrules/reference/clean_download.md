@@ -65,3 +65,35 @@ clean_download(
 A cleaned download \`data.frame()\`
 
 ## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+library(rgbif)
+# End to end example with GBIF download and cleaning
+
+# Ambystoma mexicanum
+occ_download(
+  pred("scientificName", "Ambystoma mexicanum"),
+  pred_default(),
+  format = "SIMPLE_CSV"
+)
+
+# Download and clean
+d <- occ_download_get('0004693-260120142942310') %>%
+ occ_download_import()
+
+
+# Clean using only rules from a specific project
+clean_download(d, project_id = 1)
+
+# Clean using rules from multiple projects
+clean_download(d, project_id = c(1, 2, 3))
+
+# Disable higher taxonomy matching (only exact taxonKey matches)
+clean_download(d, use_higher_taxonomy = FALSE)
+
+# Only use rules with at least 3 supports and no contests
+clean_download(d, min_support = 3, exclude_contested = TRUE)
+} # }
+
+```
