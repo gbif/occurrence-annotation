@@ -1419,7 +1419,9 @@ export function AnnotationRules({
           return (
             <Card key={rule.id} className="gap-0 overflow-hidden border-gray-200 p-2.5 shadow-sm">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
-                <span><span className="sr-only">Rule ID </span>{rule.id}</span>
+                <Link to={`/rule/${rule.id}`} className="hover:text-green-700 hover:underline" title={`View rule ${rule.id}`}>
+                  <span className="sr-only">Rule ID </span>{rule.id}
+                </Link>
                 <span className="inline-flex items-center gap-1.5 font-medium text-gray-700">
                   <span
                     aria-hidden="true"

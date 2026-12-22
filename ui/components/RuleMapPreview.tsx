@@ -4,8 +4,6 @@ import { parseWKTGeometry, type PolygonWithHoles } from '../utils/wktParser';
 import { getRulePreviewViewport } from '../utils/ruleMapPreview';
 import { MapPolygonLayer } from './MapPolygonLayer';
 
-const MAP_HEIGHT = 256;
-
 function RuleGeometryLayer({
   polygons, color, mapState, latLngToPixel,
 }: PigeonProps & { polygons: PolygonWithHoles[]; color: string }) {
@@ -26,9 +24,10 @@ function RuleGeometryLayer({
 interface RuleMapPreviewProps {
   geometry: string;
   color: string;
+  height?: number;
 }
 
-export function RuleMapPreview({ geometry, color }: RuleMapPreviewProps) {
+export function RuleMapPreview({ geometry, color, height = 256 }: RuleMapPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const polygons = useMemo(() => {
@@ -36,8 +35,8 @@ export function RuleMapPreview({ geometry, color }: RuleMapPreviewProps) {
     return parsed ? ('polygons' in parsed ? parsed.polygons : [parsed]) : [];
   }, [geometry]);
   const viewport = useMemo(
-    () => getRulePreviewViewport(polygons, width, MAP_HEIGHT),
-    [polygons, width],
+    () => getRulePreviewViewport(polygons, width, height),
+    [polygons, width, height],
   );
 
   useEffect(() => {
@@ -53,7 +52,7 @@ export function RuleMapPreview({ geometry, color }: RuleMapPreviewProps) {
   }
 
   return (
-    <div ref={containerRef} className="h-64 w-full overflow-hidden rounded-md border border-gray-200 bg-gray-50">
+    <div ref={containerRef} style={{ height }} className="w-full overflow-hidden rounded-md border border-gray-200 bg-gray-50">
       {width > 0 && (viewport ? (
         <Map key={Math.round(width)} defaultCenter={viewport.center} defaultZoom={viewport.zoom} minZoom={0} maxZoom={18} metaWheelZoom>
           <RuleGeometryLayer polygons={polygons} color={color} />

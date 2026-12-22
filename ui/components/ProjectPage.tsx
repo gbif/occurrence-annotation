@@ -828,15 +828,13 @@ export function ProjectPage() {
                               </TableCell>
 
                               <TableCell className="text-xs text-gray-500">
-                                <a
-                                  href={getAnnotationApiUrl(`/rule/${rule.id}`)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={`View rule ${rule.id} in the API`}
+                                <Link
+                                  to={`/rule/${rule.id}`}
+                                  title={`View rule ${rule.id}`}
                                   className="hover:text-green-700 hover:underline"
                                 >
                                   {rule.id}
-                                </a>
+                                </Link>
                               </TableCell>
 
                               <TableCell>

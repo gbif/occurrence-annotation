@@ -16,7 +16,7 @@ interface GBIFUser {
   roles?: string[];
 }
 
-export function LoginButton() {
+export function LoginButton({ onAuthChange }: { onAuthChange?: () => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -84,6 +84,7 @@ export function LoginButton() {
       setUser(userInfo);
       sessionStorage.setItem('gbifUser', JSON.stringify(userInfo));
       sessionStorage.setItem('gbifAuth', credentials);
+      onAuthChange?.();
       
       toast.success(`Welcome, ${userInfo.firstName || userInfo.userName}!`);
       setIsOpen(false);
@@ -104,6 +105,7 @@ export function LoginButton() {
     // Also clear any legacy copies in localStorage.
     localStorage.removeItem('gbifUser');
     localStorage.removeItem('gbifAuth');
+    onAuthChange?.();
     toast.success('Logged out successfully');
   };
 

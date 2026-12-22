@@ -3,6 +3,7 @@ import App from './App';
 import { UserPage } from './components/UserPage';
 import { ProjectsPage } from './components/ProjectsPage';
 import { ProjectPage } from './components/ProjectPage';
+import { RulePage } from './components/RulePage';
 
 const router = createHashRouter([
   {
@@ -20,6 +21,10 @@ const router = createHashRouter([
   {
     path: "/project/:projectId",
     element: <ProjectPage />,
+  },
+  {
+    path: "/rule/:ruleId",
+    element: <RulePage />,
   },
 ]);
 
