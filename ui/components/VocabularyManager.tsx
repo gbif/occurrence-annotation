@@ -4,7 +4,6 @@ import { Badge } from './ui/badge';
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from './ui/card';
@@ -374,60 +373,37 @@ export function VocabularyManager({ projectId, isUserMember, onVocabularyChange 
 
   if (loading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5" />
-            Project Vocabulary
+      <Card className="gap-0">
+        <CardHeader className="px-4 py-3">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <BookOpen className="w-4 h-4 text-gray-500" />
+            Vocabulary
+            <Loader2 className="w-4 h-4 animate-spin text-gray-400" aria-label="Loading vocabulary" />
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="flex justify-center py-4">
-            <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
-          </div>
-        </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card>
-      <CardHeader className="cursor-pointer" onClick={() => setIsExpanded(!isExpanded)}>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5" />
-                Project Vocabulary
-                {isCustom && (
-                  <Badge variant="secondary" className="ml-2">
-                    Custom
-                  </Badge>
-                )}
-              </CardTitle>
-              <CardDescription>
-                {isCustom 
-                  ? 'Custom terms for this project'
-                  : 'Default GBIF annotation terms (click "Add Term" to customize)'}
-              </CardDescription>
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsExpanded(!isExpanded);
-            }}
-          >
-            {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </Button>
-        </div>
+    <Card className="gap-0">
+      <CardHeader className="p-0">
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
+          onClick={() => setIsExpanded(!isExpanded)}
+          aria-expanded={isExpanded}
+          aria-controls={isExpanded ? 'project-vocabulary' : undefined}
+        >
+          <BookOpen className="w-4 h-4 text-gray-500" />
+          <span>Vocabulary</span>
+          {isCustom && <Badge variant="secondary">Custom</Badge>}
+          {isExpanded ? <ChevronUp className="ml-auto w-4 h-4" /> : <ChevronDown className="ml-auto w-4 h-4" />}
+        </button>
       </CardHeader>
       
       {isExpanded && (
-        <CardContent>
+        <CardContent id="project-vocabulary" className="px-4 [&:last-child]:pb-4">
           {isUserMember && (
             <div className="flex gap-2 mb-4">
               {isCustom && (

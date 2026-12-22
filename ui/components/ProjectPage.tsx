@@ -13,7 +13,6 @@ import {
 import { 
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from './ui/card';
@@ -36,7 +35,7 @@ import {
   PaginationPrevious,
   PaginationEllipsis
 } from './ui/pagination';
-import { ArrowLeft, Folder, Users, User, ExternalLink, Loader2, UserPlus, X, BarChart3, MapPin, Map as MapIcon, Bug } from 'lucide-react';
+import { ArrowLeft, Folder, Users, User, ExternalLink, Loader2, UserPlus, X, MapPin, Map as MapIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { getAnnotationApiUrl } from '../utils/apiConfig';
 import { getSpeciesInfo } from '../utils/speciesCache';
@@ -533,89 +532,63 @@ export function ProjectPage() {
     <div className="h-screen flex flex-col bg-gray-50">
       {/* Header */}
       <div className="border-b bg-white">
-        <div className="p-6">
-          <div className="flex items-center gap-4">
-            <Link to={backLink}>
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to My Projects
-              </Button>
+        <div className="mx-auto flex max-w-6xl items-start gap-2 px-4 py-3 sm:gap-3 sm:px-6">
+          <Button variant="ghost" size="sm" asChild className="h-8 shrink-0 px-2">
+            <Link to={backLink} aria-label="Back to projects">
+              <ArrowLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">Projects</span>
             </Link>
-            <div className="flex items-center gap-3 flex-1">
-              <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                <Folder className="w-5 h-5 text-blue-700" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <h1 className="text-2xl font-bold text-gray-900">{project.name}</h1>
-                  <Badge variant="secondary" className="text-xs">#{project.id}</Badge>
-                </div>
-                <p className="text-gray-600">{project.description}</p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleViewProjectAPI}
-                title="View in API"
-              >
-                <ExternalLink className="w-4 h-4 mr-2" />
-                API
-              </Button>
+          </Button>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <h1 className="break-words text-xl font-semibold text-gray-900">{project.name}</h1>
+              <span className="text-xs text-gray-500">#{project.id}</span>
             </div>
+            {project.description && <p className="mt-0.5 text-sm text-gray-600">{project.description}</p>}
           </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleViewProjectAPI}
+            title="View in API"
+            className="h-8 shrink-0"
+          >
+            <ExternalLink className="w-4 h-4" />
+            API
+          </Button>
         </div>
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-auto p-6">
-        <div className="max-w-6xl mx-auto space-y-6">
+      <div className="flex-1 overflow-auto p-4 sm:px-6">
+        <div className="max-w-6xl mx-auto space-y-3">
 
           {/* Project Metrics Section */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="w-5 h-5" />
-                Project Statistics
-              </CardTitle>
-              <CardDescription>
-                Overview of annotation rules in this project
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+          <Card className="gap-0">
+            <CardContent className="px-4 py-3 [&:last-child]:pb-3">
               {metricsLoading ? (
-                <div className="flex justify-center py-4">
+                <div className="flex justify-center py-2" aria-label="Loading project statistics">
                   <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
                 </div>
               ) : metrics ? (
-                <div className="grid grid-cols-3 gap-4">
-                  <div className="p-3 bg-blue-50 rounded-lg">
-                    <div className="flex items-center gap-2 mb-1">
-                      <MapPin className="w-4 h-4 text-blue-700" />
-                      <p className="text-xs font-medium text-blue-900">Total Rules</p>
-                    </div>
-                    <p className="text-xl font-bold text-blue-700">{metrics.ruleCount}</p>
+                <dl className="grid grid-cols-3 gap-3">
+                  <div>
+                    <dt className="text-xs text-gray-500">Rules</dt>
+                    <dd className="text-base font-semibold text-gray-900">{metrics.ruleCount}</dd>
                   </div>
-                  
-                  <div className="p-3 bg-green-50 rounded-lg">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Bug className="w-4 h-4 text-green-700" />
-                      <p className="text-xs font-medium text-green-900">Taxa</p>
-                    </div>
-                    <p className="text-xl font-bold text-green-700">{metrics.taxonCount}</p>
+                  <div>
+                    <dt className="text-xs text-gray-500">Taxa</dt>
+                    <dd className="text-base font-semibold text-gray-900">{metrics.taxonCount}</dd>
                   </div>
-                  
-                  <div className="p-3 bg-amber-50 rounded-lg">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Users className="w-4 h-4 text-amber-700" />
-                      <p className="text-xs font-medium text-amber-900">Support / Contest</p>
-                    </div>
-                    <p className="text-xl font-bold text-amber-700">
+                  <div>
+                    <dt className="text-xs text-gray-500">Support / Contest</dt>
+                    <dd className="text-base font-semibold text-gray-900">
                       {metrics.supportCount} / {metrics.contestCount}
-                    </p>
+                    </dd>
                   </div>
-                </div>
+                </dl>
               ) : (
-                <p className="text-sm text-gray-500 text-center py-4">
+                <p className="text-sm text-gray-500">
                   No metrics available
                 </p>
               )}
@@ -623,17 +596,14 @@ export function ProjectPage() {
           </Card>
 
           {/* Members Section */}
-          <Card>
-            <CardHeader>
+          <Card className="gap-2">
+            <CardHeader className="px-4 pt-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Users className="w-5 h-5" />
-                    Project Members
+                  <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                    <Users className="w-4 h-4 text-gray-500" />
+                    Members
                   </CardTitle>
-                  <CardDescription>
-                    Users who can contribute to this project
-                  </CardDescription>
                 </div>
                 
                 {/* Add Member Button/Dialog */}
@@ -703,7 +673,7 @@ export function ProjectPage() {
                 )}
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-4 [&:last-child]:pb-3">
               {project.members.length === 0 ? (
                 <p className="text-gray-500 text-sm">No members in this project</p>
               ) : (
@@ -711,20 +681,20 @@ export function ProjectPage() {
                   {project.members.map((member) => (
                     <div
                       key={member}
-                      className="inline-flex items-center gap-2 px-3 py-2 bg-green-50 border border-green-200 rounded-lg group"
+                      className="group inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1"
                     >
                       <Link
                         to={`/user/${member}`}
-                        className="inline-flex items-center gap-2 hover:underline"
+                        className="inline-flex items-center gap-1.5 hover:underline"
                       >
-                        <User className="w-4 h-4 text-green-700" />
-                        <span className="text-sm font-medium text-green-900">{member}</span>
+                        <User className="w-3.5 h-3.5 text-gray-500" />
+                        <span className="text-sm text-gray-700">{member}</span>
                       </Link>
                       {/* Show remove button only for members who can edit and not for the last member */}
                       {isCurrentUserMember() && project.members.length > 1 && (
                         <button
                           onClick={() => handleRemoveMember(member)}
-                          className="ml-1 p-0.5 rounded hover:bg-green-200 text-green-600 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="rounded p-0.5 text-gray-500 opacity-0 transition-opacity hover:bg-gray-200 hover:text-red-600 group-hover:opacity-100 focus-visible:opacity-100"
                           title={`Remove ${member} from project`}
                         >
                           <X className="w-3 h-3" />
@@ -746,20 +716,17 @@ export function ProjectPage() {
           />
 
           {/* Project Rules Table */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <MapPin className="w-5 h-5" />
-                Project Rules
+          <Card className="gap-3">
+            <CardHeader className="px-4 pt-4">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <MapPin className="w-4 h-4 text-gray-500" />
+                Rules
                 {!rulesLoading && rules.length > 0 && (
                   <Badge variant="secondary">{rules.length}</Badge>
                 )}
               </CardTitle>
-              <CardDescription>
-                All annotation rules that belong to this project
-              </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-4 [&:last-child]:pb-4">
               {/* Species Filter */}
               {!rulesLoading && rules.length > 0 && (
                 <div className="mb-4 space-y-2">
@@ -1059,14 +1026,10 @@ export function ProjectPage() {
 
           {/* Last Modified Info */}
           {project.modified && (
-            <Card>
-              <CardContent className="py-4">
-                <p className="text-sm text-gray-500">
-                  Last modified on {formatDateTime(project.modified)}
-                  {project.modifiedBy && ` by ${project.modifiedBy}`}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="px-1 text-xs text-gray-500">
+              Last modified on {formatDateTime(project.modified)}
+              {project.modifiedBy && ` by ${project.modifiedBy}`}
+            </p>
           )}
         </div>
       </div>
