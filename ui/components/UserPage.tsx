@@ -45,6 +45,7 @@ import { RuleMapPreview } from './RuleMapPreview';
 import { SelectedSpecies } from './SpeciesSelector';
 import { getAnnotationApiUrl } from '../utils/apiConfig';
 import { getSpeciesInfo } from '../utils/speciesCache';
+import { getAnnotationColor as resolveAnnotationColor } from '../utils/annotationColor';
 import DownloadAnnotator from './DownloadAnnotator';
 import { getChecklistDoi, DEFAULT_CHECKLIST_KEY } from '../utils/gbifDatasetService';
 import { 
@@ -81,17 +82,6 @@ interface VocabularyTerm {
   term: string;
   color: string;
 }
-
-const defaultAnnotationColors: Record<string, string> = {
-  SUSPICIOUS: '#ef4444',
-  NATIVE: '#22c55e',
-  MANAGED: '#a855f7',
-  FORMER: '#f97316',
-  VAGRANT: '#06b6d4',
-  INTRODUCED: '#3b82f6',
-  VALID: '#22c55e',
-  INVALID: '#ef4444',
-};
 
 interface SpeciesInfo {
   key: number;
@@ -532,15 +522,8 @@ export function UserPage() {
   };
 
   const getAnnotationColor = (rule: UserRule) => {
-    const annotation = rule.annotation?.toUpperCase() || '';
-    if (rule.projectId) {
-      const vocabulary = projectVocabularies.get(rule.projectId);
-      if (!vocabulary) return '#6b7280';
-      if (vocabulary.length > 0) {
-        return vocabulary.find(term => term.term.toUpperCase() === annotation)?.color || '#6b7280';
-      }
-    }
-    return defaultAnnotationColors[annotation] || '#6b7280';
+    const vocabulary = rule.projectId ? projectVocabularies.get(rule.projectId) : [];
+    return resolveAnnotationColor(rule.annotation, vocabulary);
   };
 
   // const getGeometryDescription = (geometry: string) => { // Unused

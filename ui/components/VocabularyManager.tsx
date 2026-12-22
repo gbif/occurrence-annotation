@@ -45,6 +45,7 @@ interface VocabularyTerm {
 interface VocabularyManagerProps {
   projectId: number;
   isUserMember: boolean;
+  onVocabularyChange?: (projectId: number, vocabulary: VocabularyTerm[]) => void;
 }
 
 const DEFAULT_COLORS = [
@@ -60,7 +61,7 @@ const DEFAULT_COLORS = [
   '#8b5cf6', // violet
 ];
 
-export function VocabularyManager({ projectId, isUserMember }: VocabularyManagerProps) {
+export function VocabularyManager({ projectId, isUserMember, onVocabularyChange }: VocabularyManagerProps) {
   const [vocabulary, setVocabulary] = useState<VocabularyTerm[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCustom, setIsCustom] = useState(false);
@@ -84,6 +85,11 @@ export function VocabularyManager({ projectId, isUserMember }: VocabularyManager
     fetchVocabulary();
   }, [projectId]);
 
+  const updateVocabulary = (terms: VocabularyTerm[]) => {
+    setVocabulary(terms);
+    onVocabularyChange?.(projectId, terms);
+  };
+
   const fetchVocabulary = async () => {
     try {
       setLoading(true);
@@ -96,7 +102,7 @@ export function VocabularyManager({ projectId, isUserMember }: VocabularyManager
       }
       
       const data = await response.json();
-      setVocabulary(data);
+      updateVocabulary(data);
       
       // Check if project has custom vocabulary by fetching project details
       const projectResponse = await fetch(
@@ -185,7 +191,7 @@ export function VocabularyManager({ projectId, isUserMember }: VocabularyManager
 
       try {
         const data = await response.json();
-        setVocabulary(data);
+        updateVocabulary(data);
         setIsCustom(true);
         setIsAddDialogOpen(false);
         setNewTerm('');
@@ -272,7 +278,7 @@ export function VocabularyManager({ projectId, isUserMember }: VocabularyManager
       }
 
       const data = await response.json();
-      setVocabulary(data);
+      updateVocabulary(data);
       setIsEditDialogOpen(false);
       setEditingIndex(null);
       toast.success('Term updated successfully');
@@ -320,7 +326,7 @@ export function VocabularyManager({ projectId, isUserMember }: VocabularyManager
       }
 
       const data = await response.json();
-      setVocabulary(data);
+      updateVocabulary(data);
       toast.success('Term deleted successfully');
     } catch (error: any) {
       console.error('Error deleting term:', error);
@@ -355,7 +361,7 @@ export function VocabularyManager({ projectId, isUserMember }: VocabularyManager
       }
 
       const data = await response.json();
-      setVocabulary(data);
+      updateVocabulary(data);
       setIsCustom(false);
       toast.success('Vocabulary reset to default');
     } catch (error) {

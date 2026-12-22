@@ -21,6 +21,7 @@ function load(name) {
 const { parseWKTGeometry } = load('./wktParser');
 const { mercator } = load('./polygonPath');
 const { getRulePreviewViewport } = load('./ruleMapPreview');
+const { getAnnotationColor } = load('./annotationColor');
 
 test('fits all polygon parts while retaining the geometry holes', () => {
   const geometry = parseWKTGeometry('MULTIPOLYGON (((10 10, 20 10, 20 20, 10 10), (12 12, 14 12, 14 14, 12 12)), ((25 15, 30 15, 30 25, 25 15)))');
@@ -53,4 +54,12 @@ test('uses a world view for dateline-crossing and inverted polygons', () => {
 test('rejects empty or non-finite preview bounds', () => {
   assert.equal(getRulePreviewViewport([], 480, 256), null);
   assert.equal(getRulePreviewViewport([{ outer: [[0, Infinity]], holes: [] }], 480, 256), null);
+});
+
+test('uses project vocabulary colors and appropriate fallbacks', () => {
+  const vocabulary = [{ term: 'SUSPICIOUS', color: '#123456' }];
+  assert.equal(getAnnotationColor('suspicious', vocabulary), '#123456');
+  assert.equal(getAnnotationColor('native', vocabulary), '#6b7280');
+  assert.equal(getAnnotationColor('native', []), '#22c55e');
+  assert.equal(getAnnotationColor('native', undefined), '#6b7280');
 });

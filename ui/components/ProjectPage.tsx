@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -36,12 +36,14 @@ import {
   PaginationPrevious,
   PaginationEllipsis
 } from './ui/pagination';
-import { ArrowLeft, Folder, Users, User, ExternalLink, Loader2, UserPlus, X, BarChart3, MapPin, Bug, Eye } from 'lucide-react';
+import { ArrowLeft, Folder, Users, User, ExternalLink, Loader2, UserPlus, X, BarChart3, MapPin, Map as MapIcon, Bug } from 'lucide-react';
 import { toast } from 'sonner';
 import { getAnnotationApiUrl } from '../utils/apiConfig';
 import { getSpeciesInfo } from '../utils/speciesCache';
 import { SpeciesSelector, SelectedSpecies } from './SpeciesSelector';
 import { VocabularyManager } from './VocabularyManager';
+import { RuleMapPreview } from './RuleMapPreview';
+import { getAnnotationColor, type AnnotationVocabularyTerm } from '../utils/annotationColor';
 
 interface Project {
   id: number;
@@ -78,6 +80,7 @@ interface SpeciesInfo {
   key: number;
   scientificName: string;
   canonicalName?: string;
+  scientificNameAuthorship?: string;
   vernacularName?: string;
   rank?: string;
 }
@@ -105,6 +108,11 @@ export function ProjectPage() {
   // Rules state
   const [rules, setRules] = useState<ProjectRule[]>([]);
   const [rulesLoading, setRulesLoading] = useState(false);
+  const [expandedRuleId, setExpandedRuleId] = useState<number | null>(null);
+  const [projectVocabularies, setProjectVocabularies] = useState<Map<number, AnnotationVocabularyTerm[]>>(new Map());
+  const handleVocabularyChange = useCallback((id: number, terms: AnnotationVocabularyTerm[]) => {
+    setProjectVocabularies(previous => new Map(previous).set(id, terms));
+  }, []);
   
   // Filter state
   const [speciesFilter, setSpeciesFilter] = useState<SelectedSpecies | null>(null);
@@ -174,21 +182,6 @@ export function ProjectPage() {
     }
   };
 
-  const getAnnotationColor = (annotation: string) => {
-    switch (annotation?.toLowerCase()) {
-      case 'absent':
-        return 'bg-red-50 text-red-700 border-red-200';
-      case 'wild':
-        return 'bg-green-50 text-green-700 border-green-200';
-      case 'not_wild':
-        return 'bg-blue-50 text-blue-700 border-blue-200';
-      case 'uncertain':
-        return 'bg-yellow-50 text-yellow-700 border-yellow-200';
-      default:
-        return 'bg-gray-50 text-gray-700 border-gray-200';
-    }
-  };
-
   // Fetch species info for a rule
   const fetchSpeciesInfo = useCallback(async (taxonKey: string) => {
     fetchedTaxonKeys.current.add(taxonKey);
@@ -218,6 +211,12 @@ export function ProjectPage() {
 
   // The API returns only the current page of filtered rules.
   const paginatedRules = filteredRules;
+
+  useEffect(() => {
+    setExpandedRuleId(current => (
+      current !== null && rules.some(rule => rule.id === current) ? current : null
+    ));
+  }, [rules]);
 
   // Reset to page 1 when filters change
   useEffect(() => {
@@ -740,8 +739,10 @@ export function ProjectPage() {
 
           {/* Project Vocabulary Section */}
           <VocabularyManager 
+            key={projectId}
             projectId={parseInt(projectId as string)} 
             isUserMember={isCurrentUserMember()}
+            onVocabularyChange={handleVocabularyChange}
           />
 
           {/* Project Rules Table */}
@@ -823,110 +824,146 @@ export function ProjectPage() {
                   )}
                 </div>
               ) : (
-                <div className="border rounded-lg overflow-hidden">
-                  <Table>
-                    <TableHeader>
+                <div className="rounded-lg border border-gray-200 bg-white shadow-sm [container-type:inline-size]">
+                  <Table className="min-w-[700px]">
+                    <TableHeader className="bg-gray-50 text-xs">
                       <TableRow>
-                        <TableHead className="w-20">ID</TableHead>
-                        <TableHead className="w-28">TaxonKey</TableHead>
-                        <TableHead>Species</TableHead>
-                        <TableHead className="w-24">Annotation</TableHead>
-                        <TableHead className="w-32">Created By</TableHead>
-                        <TableHead className="w-32">Created</TableHead>
-                        <TableHead className="w-20">Actions</TableHead>
+                        <TableHead className="w-10"><span className="sr-only">Map preview</span></TableHead>
+                        <TableHead className="w-24 text-gray-500">Rule ID</TableHead>
+                        <TableHead className="w-28 text-gray-500">Taxon key</TableHead>
+                        <TableHead className="text-gray-500">Species</TableHead>
+                        <TableHead className="w-24 text-gray-500">Annotation</TableHead>
+                        <TableHead className="w-32 text-gray-500">User</TableHead>
+                        <TableHead className="w-32 text-gray-500">Created</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {paginatedRules.map((rule) => {
                         const speciesInfo = rule.taxonKey ? speciesCache.get(rule.taxonKey) : null;
+                        const color = getAnnotationColor(rule.annotation, projectVocabularies.get(Number(projectId)));
                         
                         return (
-                          <TableRow key={rule.id}>
-                            <TableCell>
-                              <div className="font-medium">#{rule.id}</div>
-                            </TableCell>
-                            
-                            <TableCell>
-                              {rule.taxonKey ? (
-                                <Badge variant="secondary" className="text-xs">
-                                  {rule.taxonKey}
-                                </Badge>
-                              ) : (
-                                <span className="text-gray-500 text-sm">-</span>
-                              )}
-                            </TableCell>
+                          <Fragment key={rule.id}>
+                            <TableRow>
+                              <TableCell>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 w-7 p-0 has-[>svg]:px-0"
+                                  onClick={() => setExpandedRuleId(current => current === rule.id ? null : rule.id)}
+                                  title={expandedRuleId === rule.id ? 'Hide map preview' : 'Show map preview'}
+                                  aria-label={`${expandedRuleId === rule.id ? 'Hide' : 'Show'} map preview for rule ${rule.id}`}
+                                  aria-expanded={expandedRuleId === rule.id}
+                                  aria-controls={expandedRuleId === rule.id ? `rule-map-preview-${rule.id}` : undefined}
+                                >
+                                  <MapIcon className="w-4 h-4" />
+                                </Button>
+                              </TableCell>
 
-                            <TableCell>
-                              {rule.taxonKey ? (
-                                <div className="space-y-1">
-                                  {speciesInfo ? (
-                                    <>
-                                      <div className="italic text-gray-900">{speciesInfo.scientificName}</div>
-                                      {speciesInfo.vernacularName && (
-                                        <div className="text-sm text-gray-600">{speciesInfo.vernacularName}</div>
-                                      )}
-                                    </>
-                                  ) : (
-                                    <div className="flex items-center gap-2 text-sm text-gray-500">
-                                      <Loader2 className="w-3 h-3 animate-spin" />
-                                      Loading...
-                                    </div>
-                                  )}
+                              <TableCell className="text-xs text-gray-500">
+                                <a
+                                  href={getAnnotationApiUrl(`/rule/${rule.id}`)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`View rule ${rule.id} in the API`}
+                                  className="hover:text-green-700 hover:underline"
+                                >
+                                  {rule.id}
+                                </a>
+                              </TableCell>
+
+                              <TableCell>
+                                {rule.taxonKey ? (
+                                  <span className={`text-xs ${speciesFilter?.key === rule.taxonKey ? 'font-medium text-blue-700' : 'text-gray-500'}`}>
+                                    {rule.taxonKey}
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-500 text-sm">-</span>
+                                )}
+                              </TableCell>
+
+                              <TableCell>
+                                {rule.taxonKey ? (
+                                  <div className="space-y-1">
+                                    {speciesInfo ? (
+                                      <>
+                                        <Link
+                                          to={`/?${new URLSearchParams({ taxonKey: rule.taxonKey }).toString()}`}
+                                          className="text-gray-900 hover:text-green-700 hover:underline"
+                                          title="View this species on the map"
+                                        >
+                                          <span className="italic">{speciesInfo.scientificName}</span>
+                                          {speciesInfo.scientificNameAuthorship && (
+                                            <span className="ml-2 text-xs italic text-gray-500">
+                                              {speciesInfo.scientificNameAuthorship}
+                                            </span>
+                                          )}
+                                        </Link>
+                                        {speciesInfo.vernacularName && (
+                                          <div className="text-sm text-gray-600">{speciesInfo.vernacularName}</div>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <Link
+                                        to={`/?${new URLSearchParams({ taxonKey: rule.taxonKey }).toString()}`}
+                                        className="flex items-center gap-2 text-sm text-gray-500 hover:text-green-700 hover:underline"
+                                        aria-label={`View taxon ${rule.taxonKey} on the map`}
+                                      >
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                        Loading...
+                                      </Link>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-gray-500 text-sm">No species</span>
+                                )}
+                              </TableCell>
+
+                              <TableCell>
+                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-700">
+                                  <span aria-hidden="true" className="h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                                  <span className="capitalize">{rule.annotation?.toLowerCase().replace(/_/g, ' ') || 'Unknown'}</span>
+                                </span>
+                                {rule.deleted && (
+                                  <div className="text-xs text-red-600 mt-1">Deleted</div>
+                                )}
+                              </TableCell>
+
+                              <TableCell>
+                                <Link
+                                  to={`/user/${rule.createdBy}?tab=rules`}
+                                  className="text-sm text-gray-700 hover:text-green-700 hover:underline"
+                                >
+                                  {rule.createdBy}
+                                </Link>
+                              </TableCell>
+
+                              <TableCell>
+                                <div className="text-sm text-gray-600">
+                                  {formatDate(rule.created)}
                                 </div>
-                              ) : (
-                                <span className="text-gray-500 text-sm">No species</span>
-                              )}
-                            </TableCell>
-                            
-                            <TableCell>
-                              <Badge 
-                                variant="outline" 
-                                className={getAnnotationColor(rule.annotation)}
-                              >
-                                {rule.annotation || 'Unknown'}
-                              </Badge>
-                              {rule.deleted && (
-                                <div className="text-xs text-red-600 mt-1">Deleted</div>
-                              )}
-                            </TableCell>
-                            
-                            <TableCell>
-                              <Link
-                                to={`/user/${rule.createdBy}`}
-                                className="text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
-                              >
-                                <User className="w-3 h-3" />
-                                {rule.createdBy}
-                              </Link>
-                            </TableCell>
-                            
-                            <TableCell>
-                              <div className="text-sm text-gray-600">
-                                {formatDate(rule.created)}
-                              </div>
-                              {rule.deleted && (
-                                <div className="text-xs text-red-600 mt-1">
-                                  Deleted: {formatDate(rule.deleted)}
-                                </div>
-                              )}
-                            </TableCell>
-                            
-                            <TableCell>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  if (rule.taxonKey) {
-                                    window.location.href = `${window.location.origin}/annotations/#/?taxonKey=${rule.taxonKey}`;
-                                  }
-                                }}
-                                title="View on map"
-                                disabled={!rule.taxonKey}
-                              >
-                                <Eye className="w-4 h-4" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
+                                {rule.deleted && (
+                                  <div className="text-xs text-red-600 mt-1">
+                                    Deleted: {formatDate(rule.deleted)}
+                                  </div>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                            {expandedRuleId === rule.id && (
+                              <TableRow className="bg-gray-50 hover:bg-gray-50">
+                                <TableCell colSpan={7} className="whitespace-normal p-3">
+                                  <div
+                                    id={`rule-map-preview-${rule.id}`}
+                                    role="region"
+                                    aria-label={`Map preview for rule ${rule.id}`}
+                                    className="sticky left-0 w-[480px] max-w-[calc(100cqw-1.5rem)]"
+                                  >
+                                    <RuleMapPreview geometry={rule.geometry} color={color} />
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </Fragment>
                         );
                       })}
                     </TableBody>
