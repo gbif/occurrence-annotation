@@ -76,6 +76,22 @@ interface UserRule {
   deletedBy?: string;
 }
 
+interface VocabularyTerm {
+  term: string;
+  color: string;
+}
+
+const defaultAnnotationColors: Record<string, string> = {
+  SUSPICIOUS: '#ef4444',
+  NATIVE: '#22c55e',
+  MANAGED: '#a855f7',
+  FORMER: '#f97316',
+  VAGRANT: '#06b6d4',
+  INTRODUCED: '#3b82f6',
+  VALID: '#22c55e',
+  INVALID: '#ef4444',
+};
+
 interface SpeciesInfo {
   key: number;
   scientificName: string;
@@ -421,6 +437,7 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
   // Species info cache
   const [speciesCache, setSpeciesCache] = useState<Map<string, SpeciesInfo>>(new Map());
   const fetchedTaxonKeys = useRef<Set<string>>(new Set());
+  const [projectVocabularies, setProjectVocabularies] = useState<Map<number, VocabularyTerm[]>>(new Map());
   
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -444,6 +461,38 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
 
   // The API returns only the current page of filtered rules.
   const filteredRules = allRules;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const projectIds = Array.from(new Set(allRules.flatMap(rule => rule.projectId ? [rule.projectId] : [])));
+
+    setProjectVocabularies(new Map());
+    Promise.all(projectIds.map(async projectId => {
+      try {
+        const response = await fetch(getAnnotationApiUrl(`/project/${projectId}/vocabulary`), {
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const vocabulary: VocabularyTerm[] = await response.json();
+        return { projectId, vocabulary };
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error(`Failed to load vocabulary for project ${projectId}:`, error);
+        }
+        return null;
+      }
+    })).then(results => {
+      if (!controller.signal.aborted) {
+        setProjectVocabularies(new Map(
+          results.flatMap(result => result ? [[result.projectId, result.vocabulary] as const] : [])
+        ));
+      }
+    });
+
+    return () => controller.abort();
+  }, [allRules]);
 
   // Calculate pagination values from the filtered metrics count
   const totalPages = Math.min(maxPageCount, Math.ceil(totalRules / pageSize));
@@ -479,17 +528,16 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
     }
   };
 
-  const getAnnotationColor = (annotation: string) => {
-    switch (annotation?.toLowerCase()) {
-      case 'suspicious':
-        return 'bg-orange-100 text-orange-800 border-orange-200';
-      case 'valid':
-        return 'bg-green-100 text-green-800 border-green-200';
-      case 'invalid':
-        return 'bg-red-100 text-red-800 border-red-200';
-      default:
-        return 'bg-gray-100 text-gray-800 border-gray-200';
+  const getAnnotationColor = (rule: UserRule) => {
+    const annotation = rule.annotation?.toUpperCase() || '';
+    if (rule.projectId) {
+      const vocabulary = projectVocabularies.get(rule.projectId);
+      if (!vocabulary) return '#6b7280';
+      if (vocabulary.length > 0) {
+        return vocabulary.find(term => term.term.toUpperCase() === annotation)?.color || '#6b7280';
+      }
     }
+    return defaultAnnotationColors[annotation] || '#6b7280';
   };
 
   // const getGeometryDescription = (geometry: string) => { // Unused
@@ -1377,13 +1425,14 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                 </div>
               </div>
             )}
-            <div className="bg-white rounded-lg border shadow-sm mb-8">
-              <Table>
-                <TableHeader>
+            <div className="mb-8 rounded-lg border border-gray-200 bg-white shadow-sm">
+              <Table className="min-w-[900px]">
+                <TableHeader className="bg-gray-50 text-xs">
                   <TableRow>
                     <TableHead className="w-12">
                       <input
                         type="checkbox"
+                        aria-label="Select all rules on this page"
                         checked={filteredRules.length > 0 && selectedRules.size === filteredRules.length}
                         onChange={(e) => {
                           if (e.target.checked) {
@@ -1396,13 +1445,14 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                         className="rounded border-gray-300"
                       />
                     </TableHead>
-                    <TableHead className="w-28">TaxonKey</TableHead>
-                    <TableHead>Species</TableHead>
-                    <TableHead className="w-24">Annotation</TableHead>
-                    <TableHead className="w-32">Project</TableHead>
-                    <TableHead className="w-32">User</TableHead>
-                    <TableHead className="w-32">Created</TableHead>
-                    <TableHead className="w-28">Actions</TableHead>
+                    <TableHead className="w-24 text-gray-500">Rule ID</TableHead>
+                    <TableHead className="w-28 text-gray-500">Taxon key</TableHead>
+                    <TableHead className="text-gray-500">Species</TableHead>
+                    <TableHead className="w-24 text-gray-500">Annotation</TableHead>
+                    <TableHead className="w-32 text-gray-500">Project</TableHead>
+                    <TableHead className="w-32 text-gray-500">User</TableHead>
+                    <TableHead className="w-32 text-gray-500">Created</TableHead>
+                    <TableHead className="w-28 text-gray-500">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1417,6 +1467,7 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                         <TableCell>
                           <input
                             type="checkbox"
+                            aria-label={`Select rule ${rule.id}`}
                             checked={selectedRules.has(rule.id)}
                             onChange={(e) => {
                               const newSelected = new Set(selectedRules);
@@ -1432,18 +1483,21 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                           />
                         </TableCell>
                         
+                        <TableCell className="text-xs text-gray-500">
+                          {rule.id}
+                        </TableCell>
+
                         <TableCell>
                           {rule.taxonKey ? (
-                            <Badge 
-                              variant="secondary" 
+                            <span
                               className={`text-xs ${
                                 speciesFilter?.key === rule.taxonKey 
-                                  ? 'bg-blue-100 text-blue-800 border-blue-200' 
-                                  : ''
+                                  ? 'font-medium text-blue-700'
+                                  : 'text-gray-500'
                               }`}
                             >
                               {rule.taxonKey}
-                            </Badge>
+                            </span>
                           ) : (
                             <span className="text-gray-500 text-sm">-</span>
                           )}
@@ -1479,12 +1533,14 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                         </TableCell>
                         
                         <TableCell>
-                          <Badge 
-                            variant="outline" 
-                            className={getAnnotationColor(rule.annotation)}
-                          >
-                            {rule.annotation || 'Unknown'}
-                          </Badge>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-700">
+                            <span
+                              aria-hidden="true"
+                              className="h-2 w-2 flex-shrink-0 rounded-full"
+                              style={{ backgroundColor: getAnnotationColor(rule) }}
+                            />
+                            <span className="capitalize">{rule.annotation?.toLowerCase().replace(/_/g, ' ') || 'Unknown'}</span>
+                          </span>
                           {rule.deleted && (
                             <div className="text-xs text-red-600 mt-1">Deleted</div>
                           )}
@@ -1498,7 +1554,7 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                                 return project ? (
                                   <Link 
                                     to={`/project/${project.id}`}
-                                    className="text-green-600 hover:text-green-700 hover:underline flex items-center gap-1"
+                                    className="flex items-center gap-1 text-green-700 hover:text-green-800 hover:underline"
                                   >
                                     <Folder className="w-3 h-3" />
                                     {project.name}
@@ -1516,7 +1572,7 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                         <TableCell>
                           <Link
                             to={`/user/${rule.createdBy}?tab=rules`}
-                            className="text-sm text-blue-600 hover:text-blue-700 hover:underline"
+                            className="text-sm text-gray-700 hover:text-green-700 hover:underline"
                           >
                             {rule.createdBy}
                           </Link>
@@ -1536,10 +1592,12 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                         <TableCell>
                           <div className="flex gap-1">
                             <Button
-                              variant="outline"
+                              variant="ghost"
                               size="sm"
+                              className="h-7 w-7 p-0 has-[>svg]:px-0"
                               onClick={() => handleViewRule(rule)}
                               title="View on Map"
+                              aria-label={`View rule ${rule.id} on map`}
                             >
                               <Eye className="w-4 h-4" />
                             </Button>
@@ -1548,9 +1606,11 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>
                                   <Button
-                                    variant="outline"
+                                    variant="ghost"
                                     size="sm"
+                                    className="h-7 w-7 p-0 text-red-600 hover:bg-red-50 has-[>svg]:px-0"
                                     title="Delete this rule"
+                                    aria-label={`Delete rule ${rule.id}`}
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </Button>
@@ -1579,8 +1639,10 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                             <Button
                               variant="ghost"
                               size="sm"
+                              className="h-7 w-7 p-0 has-[>svg]:px-0"
                               onClick={() => handleViewRuleAPI(rule.id)}
                               title="View rule details in API"
+                              aria-label={`View rule ${rule.id} in API`}
                             >
                               <ExternalLink className="w-4 h-4" />
                             </Button>
