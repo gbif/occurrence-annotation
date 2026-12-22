@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
@@ -36,11 +36,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 // import { TooltipProvider } from './ui/tooltip'; // Unused
 // import { Checkbox } from './ui/checkbox'; // Unused
-import { ArrowLeft, User, MapPin, Eye, ExternalLink, Loader2, Trash2, Folder, Users, Plus, Edit, Check, Pencil, Download, TrendingUp, ThumbsUp } from 'lucide-react';
+import { ArrowLeft, User, MapPin, Map as MapIcon, Loader2, Trash2, Folder, Users, Plus, Edit, Check, Pencil, Download, TrendingUp, ThumbsUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { LoginButton } from './LoginButton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { UserPageFilters } from './UserPageFilters';
+import { RuleMapPreview } from './RuleMapPreview';
 import { SelectedSpecies } from './SpeciesSelector';
 import { getAnnotationApiUrl } from '../utils/apiConfig';
 import { getSpeciesInfo } from '../utils/speciesCache';
@@ -112,10 +113,6 @@ interface Project {
   modifiedBy: string | null;
   deleted: string | null;
   deletedBy: string | null;
-}
-
-interface UserPageProps {
-  onNavigateToRule?: (rule: UserRule) => void;
 }
 
 interface CreatorStats {
@@ -322,7 +319,7 @@ function BasisOfRecordMultiSelect({
 }
 */
 
-export function UserPage({ onNavigateToRule }: UserPageProps) {
+export function UserPage() {
   const { username } = useParams<{ username: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [allRules, setAllRules] = useState<UserRule[]>([]); // Store all rules for client-side pagination
@@ -360,7 +357,6 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
   const [editProjectDescription, setEditProjectDescription] = useState('');
   const [isEditingProject, setIsEditingProject] = useState(false);
   
-  const navigate = useNavigate();
   
   // const basisOfRecordOptions = [
   //   'HUMAN_OBSERVATION',
@@ -452,6 +448,7 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
 
   // Multi-select states
   const [selectedRules, setSelectedRules] = useState<Set<number>>(new Set());
+  const [expandedRuleId, setExpandedRuleId] = useState<number | null>(null);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [isBulkEditDialogOpen, setIsBulkEditDialogOpen] = useState(false);
   const [isBulkUpdating, setIsBulkUpdating] = useState(false);
@@ -461,6 +458,12 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
 
   // The API returns only the current page of filtered rules.
   const filteredRules = allRules;
+
+  useEffect(() => {
+    setExpandedRuleId(current => (
+      current !== null && allRules.some(rule => rule.id === current) ? current : null
+    ));
+  }, [allRules]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -922,62 +925,6 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
     }
   }, [activeTab]);
 
-  const handleViewRule = (rule: UserRule) => {
-    if (onNavigateToRule) {
-      onNavigateToRule(rule);
-    } else {
-      // Fallback: navigate to main app with rule context
-      navigate('/');
-    }
-  };
-
-  const handleViewRuleAPI = (ruleId: number) => {
-    window.open(getAnnotationApiUrl(`/rule/${ruleId}`), '_blank');
-  };
-
-  const handleDeleteRule = async (ruleId: number) => {
-    const gbifAuth = sessionStorage.getItem('gbifAuth');
-    if (!gbifAuth) {
-      toast.error('Please login to GBIF to delete annotation rules');
-      return;
-    }
-    
-    try {
-      const response = await fetch(
-        getAnnotationApiUrl(`/rule/${ruleId}`),
-        {
-          method: 'DELETE',
-          headers: {
-            'Authorization': `Basic ${gbifAuth}`,
-          },
-        }
-      );
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          toast.error('Authentication failed. Please login again.');
-          return;
-        } else if (response.status === 403) {
-          toast.error('You do not have permission to delete this rule.');
-          return;
-        }
-        throw new Error(`Failed to delete rule: ${response.status} ${response.statusText}`);
-      }
-
-      // Remove the rule from local state
-      setAllRules(prevRules => {
-        const newRules = prevRules.filter(rule => rule.id !== ruleId);
-        return newRules;
-      });
-      setRulesRefreshTrigger(prev => prev + 1);
-      
-      toast.success('Rule deleted successfully');
-    } catch (err) {
-      console.error('Error deleting rule:', err);
-      toast.error('Failed to delete rule');
-    }
-  };
-
   const handleBulkDelete = async () => {
     const gbifAuth = sessionStorage.getItem('gbifAuth');
     if (!gbifAuth) {
@@ -1426,7 +1373,7 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
               </div>
             )}
             <div className="mb-8 rounded-lg border border-gray-200 bg-white shadow-sm">
-              <Table className="min-w-[900px]">
+              <Table className="min-w-[800px]">
                 <TableHeader className="bg-gray-50 text-xs">
                   <TableRow>
                     <TableHead className="w-12">
@@ -1445,6 +1392,7 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                         className="rounded border-gray-300"
                       />
                     </TableHead>
+                    <TableHead className="w-10"><span className="sr-only">Map preview</span></TableHead>
                     <TableHead className="w-24 text-gray-500">Rule ID</TableHead>
                     <TableHead className="w-28 text-gray-500">Taxon key</TableHead>
                     <TableHead className="text-gray-500">Species</TableHead>
@@ -1452,7 +1400,6 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                     <TableHead className="w-32 text-gray-500">Project</TableHead>
                     <TableHead className="w-32 text-gray-500">User</TableHead>
                     <TableHead className="w-32 text-gray-500">Created</TableHead>
-                    <TableHead className="w-28 text-gray-500">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1460,195 +1407,182 @@ export function UserPage({ onNavigateToRule }: UserPageProps) {
                     const speciesInfo = rule.taxonKey ? speciesCache.get(rule.taxonKey) : null;
                     
                     return (
-                      <TableRow 
-                        key={rule.id}
-                        className={selectedRules.has(rule.id) ? 'bg-blue-50' : ''}
-                      >
-                        <TableCell>
-                          <input
-                            type="checkbox"
-                            aria-label={`Select rule ${rule.id}`}
-                            checked={selectedRules.has(rule.id)}
-                            onChange={(e) => {
-                              const newSelected = new Set(selectedRules);
-                              if (e.target.checked) {
-                                newSelected.add(rule.id);
-                              } else {
-                                newSelected.delete(rule.id);
-                              }
-                              setSelectedRules(newSelected);
-                            }}
-                            disabled={!isOwnRule(rule) && !isAdmin()}
-                            className="rounded border-gray-300"
-                          />
-                        </TableCell>
-                        
-                        <TableCell className="text-xs text-gray-500">
-                          {rule.id}
-                        </TableCell>
-
-                        <TableCell>
-                          {rule.taxonKey ? (
-                            <span
-                              className={`text-xs ${
-                                speciesFilter?.key === rule.taxonKey 
-                                  ? 'font-medium text-blue-700'
-                                  : 'text-gray-500'
-                              }`}
-                            >
-                              {rule.taxonKey}
-                            </span>
-                          ) : (
-                            <span className="text-gray-500 text-sm">-</span>
-                          )}
-                        </TableCell>
-
-                        <TableCell>
-                          {rule.taxonKey ? (
-                            <div className="space-y-1">
-                              {speciesInfo ? (
-                                <>
-                                  <div className="text-gray-900">
-                                    <span className="italic">{speciesInfo.scientificName}</span>
-                                    {speciesInfo.scientificNameAuthorship && (
-                                      <span className="ml-2 text-xs italic text-gray-500">
-                                        {speciesInfo.scientificNameAuthorship}
-                                      </span>
-                                    )}
-                                  </div>
-                                  {speciesInfo.vernacularName && (
-                                    <div className="text-sm text-gray-600">{speciesInfo.vernacularName}</div>
-                                  )}
-                                </>
-                              ) : (
-                                <div className="flex items-center gap-2 text-sm text-gray-500">
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                  Loading...
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-gray-500 text-sm">No species</span>
-                          )}
-                        </TableCell>
-                        
-                        <TableCell>
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-700">
-                            <span
-                              aria-hidden="true"
-                              className="h-2 w-2 flex-shrink-0 rounded-full"
-                              style={{ backgroundColor: getAnnotationColor(rule) }}
+                      <Fragment key={rule.id}>
+                        <TableRow
+                          className={selectedRules.has(rule.id) ? 'bg-blue-50' : ''}
+                        >
+                          <TableCell>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select rule ${rule.id}`}
+                              checked={selectedRules.has(rule.id)}
+                              onChange={(e) => {
+                                const newSelected = new Set(selectedRules);
+                                if (e.target.checked) {
+                                  newSelected.add(rule.id);
+                                } else {
+                                  newSelected.delete(rule.id);
+                                }
+                                setSelectedRules(newSelected);
+                              }}
+                              disabled={!isOwnRule(rule) && !isAdmin()}
+                              className="rounded border-gray-300"
                             />
-                            <span className="capitalize">{rule.annotation?.toLowerCase().replace(/_/g, ' ') || 'Unknown'}</span>
-                          </span>
-                          {rule.deleted && (
-                            <div className="text-xs text-red-600 mt-1">Deleted</div>
-                          )}
-                        </TableCell>
-                        
-                        <TableCell>
-                          {rule.projectId ? (
-                            <div className="text-sm">
-                              {(() => {
-                                const project = projects.find(p => p.id === rule.projectId);
-                                return project ? (
-                                  <Link 
-                                    to={`/project/${project.id}`}
-                                    className="flex items-center gap-1 text-green-700 hover:text-green-800 hover:underline"
-                                  >
-                                    <Folder className="w-3 h-3" />
-                                    {project.name}
-                                  </Link>
-                                ) : (
-                                  <span className="text-gray-500">Project #{rule.projectId}</span>
-                                );
-                              })()}
-                            </div>
-                          ) : (
-                            <span className="text-gray-400 text-sm">-</span>
-                          )}
-                        </TableCell>
-                        
-                        <TableCell>
-                          <Link
-                            to={`/user/${rule.createdBy}?tab=rules`}
-                            className="text-sm text-gray-700 hover:text-green-700 hover:underline"
-                          >
-                            {rule.createdBy}
-                          </Link>
-                        </TableCell>
-                        
-                        <TableCell>
-                          <div className="text-sm text-gray-600">
-                            {formatDate(rule.created)}
-                          </div>
-                          {rule.deleted && (
-                            <div className="text-xs text-red-600 mt-1">
-                              Deleted: {formatDate(rule.deleted)}
-                            </div>
-                          )}
-                        </TableCell>
-                        
-                        <TableCell>
-                          <div className="flex gap-1">
+                          </TableCell>
+
+                          <TableCell>
                             <Button
                               variant="ghost"
                               size="sm"
                               className="h-7 w-7 p-0 has-[>svg]:px-0"
-                              onClick={() => handleViewRule(rule)}
-                              title="View on Map"
-                              aria-label={`View rule ${rule.id} on map`}
+                              onClick={() => setExpandedRuleId(current => current === rule.id ? null : rule.id)}
+                              title={expandedRuleId === rule.id ? 'Hide map preview' : 'Show map preview'}
+                              aria-label={`${expandedRuleId === rule.id ? 'Hide' : 'Show'} map preview for rule ${rule.id}`}
+                              aria-expanded={expandedRuleId === rule.id}
+                              aria-controls={expandedRuleId === rule.id ? `rule-map-preview-${rule.id}` : undefined}
                             >
-                              <Eye className="w-4 h-4" />
+                              <MapIcon className="w-4 h-4" />
                             </Button>
-                            
-                            {!rule.deleted && (isOwnRule(rule) || isAdmin()) && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 w-7 p-0 text-red-600 hover:bg-red-50 has-[>svg]:px-0"
-                                    title="Delete this rule"
-                                    aria-label={`Delete rule ${rule.id}`}
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>Delete Annotation Rule</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      Are you sure you want to delete this annotation rule (ID: {rule.id})?
-                                      This action cannot be undone.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      onClick={() => handleDeleteRule(rule.id)}
-                                      className="bg-red-600 hover:bg-red-700"
-                                    >
-                                      Delete
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
+                          </TableCell>
+
+                          <TableCell className="text-xs text-gray-500">
+                            <a
+                              href={getAnnotationApiUrl(`/rule/${rule.id}`)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`View rule ${rule.id} in the API`}
+                              className="hover:text-green-700 hover:underline"
+                            >
+                              {rule.id}
+                            </a>
+                          </TableCell>
+
+                          <TableCell>
+                            {rule.taxonKey ? (
+                              <span
+                                className={`text-xs ${
+                                  speciesFilter?.key === rule.taxonKey
+                                    ? 'font-medium text-blue-700'
+                                    : 'text-gray-500'
+                                }`}
+                              >
+                                {rule.taxonKey}
+                              </span>
+                            ) : (
+                              <span className="text-gray-500 text-sm">-</span>
                             )}
-                            
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 w-7 p-0 has-[>svg]:px-0"
-                              onClick={() => handleViewRuleAPI(rule.id)}
-                              title="View rule details in API"
-                              aria-label={`View rule ${rule.id} in API`}
+                          </TableCell>
+
+                          <TableCell>
+                            {rule.taxonKey ? (
+                              <div className="space-y-1">
+                                {speciesInfo ? (
+                                  <>
+                                    <Link
+                                      to={`/?${new URLSearchParams({ taxonKey: rule.taxonKey }).toString()}`}
+                                      className="text-gray-900 hover:text-green-700 hover:underline"
+                                      title="View this species on the map"
+                                    >
+                                      <span className="italic">{speciesInfo.scientificName}</span>
+                                      {speciesInfo.scientificNameAuthorship && (
+                                        <span className="ml-2 text-xs italic text-gray-500">
+                                          {speciesInfo.scientificNameAuthorship}
+                                        </span>
+                                      )}
+                                    </Link>
+                                    {speciesInfo.vernacularName && (
+                                      <div className="text-sm text-gray-600">{speciesInfo.vernacularName}</div>
+                                    )}
+                                  </>
+                                ) : (
+                                  <Link
+                                    to={`/?${new URLSearchParams({ taxonKey: rule.taxonKey }).toString()}`}
+                                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-green-700 hover:underline"
+                                    aria-label={`View taxon ${rule.taxonKey} on the map`}
+                                  >
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                    Loading...
+                                  </Link>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-gray-500 text-sm">No species</span>
+                            )}
+                          </TableCell>
+
+                          <TableCell>
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-700">
+                              <span
+                                aria-hidden="true"
+                                className="h-2 w-2 flex-shrink-0 rounded-full"
+                                style={{ backgroundColor: getAnnotationColor(rule) }}
+                              />
+                              <span className="capitalize">{rule.annotation?.toLowerCase().replace(/_/g, ' ') || 'Unknown'}</span>
+                            </span>
+                            {rule.deleted && (
+                              <div className="text-xs text-red-600 mt-1">Deleted</div>
+                            )}
+                          </TableCell>
+
+                          <TableCell>
+                            {rule.projectId ? (
+                              <div className="text-sm">
+                                {(() => {
+                                  const project = projects.find(p => p.id === rule.projectId);
+                                  return project ? (
+                                    <Link
+                                      to={`/project/${project.id}`}
+                                      className="flex items-center gap-1 text-green-700 hover:text-green-800 hover:underline"
+                                    >
+                                      <Folder className="w-3 h-3" />
+                                      {project.name}
+                                    </Link>
+                                  ) : (
+                                    <span className="text-gray-500">Project #{rule.projectId}</span>
+                                  );
+                                })()}
+                              </div>
+                            ) : (
+                              <span className="text-gray-400 text-sm">-</span>
+                            )}
+                          </TableCell>
+
+                          <TableCell>
+                            <Link
+                              to={`/user/${rule.createdBy}?tab=rules`}
+                              className="text-sm text-gray-700 hover:text-green-700 hover:underline"
                             >
-                              <ExternalLink className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
+                              {rule.createdBy}
+                            </Link>
+                          </TableCell>
+
+                          <TableCell>
+                            <div className="text-sm text-gray-600">
+                              {formatDate(rule.created)}
+                            </div>
+                            {rule.deleted && (
+                              <div className="text-xs text-red-600 mt-1">
+                                Deleted: {formatDate(rule.deleted)}
+                              </div>
+                            )}
+                          </TableCell>
+
+                        </TableRow>
+                        {expandedRuleId === rule.id && (
+                          <TableRow className="bg-gray-50 hover:bg-gray-50">
+                            <TableCell colSpan={9} className="whitespace-normal p-3">
+                              <div
+                                id={`rule-map-preview-${rule.id}`}
+                                role="region"
+                                aria-label={`Map preview for rule ${rule.id}`}
+                                className="sticky left-0 w-[480px] max-w-[calc(100vw-5rem)]"
+                              >
+                                <RuleMapPreview geometry={rule.geometry} color={getAnnotationColor(rule)} />
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </Fragment>
                     );
                   })}
                 </TableBody>
