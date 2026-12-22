@@ -1253,28 +1253,9 @@ export function AnnotationRules({
   };
 
   const getAnnotationColor = (annotation: string, rule?: AnnotationRule) => {
-    // Determine which vocabulary to use
     const vocabToUse = rule ? getVocabularyForRule(rule) : vocabulary;
-    
-    // Look up color from vocabulary
     const vocabTerm = vocabToUse.find(v => v.term.toUpperCase() === annotation.toUpperCase());
-    if (vocabTerm) {
-      // Convert hex color to Tailwind-style classes
-      const color = vocabTerm.color.toLowerCase();
-      // Use custom style instead of Tailwind classes for dynamic colors
-      return {
-        backgroundColor: `${color}20`, // 20 = 12.5% opacity
-        color: color,
-        borderColor: `${color}80`, // 80 = 50% opacity
-      };
-    }
-    
-    // Fallback for unknown annotations
-    return {
-      backgroundColor: '#f3f4f620',
-      color: '#6b7280',
-      borderColor: '#6b728080',
-    };
+    return vocabTerm?.color || '#6b7280';
   };
 
   const renderPolygonPreview = (geometry: MultiPolygon | PolygonWithHoles | undefined, annotation: string, rule?: AnnotationRule) => {
@@ -1352,8 +1333,8 @@ export function AnnotationRules({
         isMultiPolygon={isMultiPolygon}
         isInverted={isInverted}
         annotation={annotation}
-        width={80}
-        height={60}
+        width={64}
+        height={48}
         className="rounded-md shadow-sm"
         vocabulary={vocabToUse}
       />
@@ -1436,125 +1417,109 @@ export function AnnotationRules({
       <div className="space-y-2">
         {rules.map((rule) => {
           return (
-            <Card key={rule.id} className="p-3">
-              <div className="flex gap-3">
-                {/* Polygon preview */}
+            <Card key={rule.id} className="gap-0 overflow-hidden border-gray-200 p-2.5 shadow-sm">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
+                <span><span className="sr-only">Rule ID </span>{rule.id}</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-gray-700">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 flex-shrink-0 rounded-full"
+                    style={{ backgroundColor: getAnnotationColor(rule.annotation, rule) }}
+                  />
+                  <span className="capitalize">{rule.annotation.toLowerCase().replace(/_/g, ' ')}</span>
+                </span>
+                {rule.taxonomicLevel && rule.taxonomicLevel !== 'selected' && (
+                  <Badge variant="secondary" className="text-xs">
+                    {rule.taxonomicLevel}
+                  </Badge>
+                )}
+                <time className="ml-auto" dateTime={rule.created}>{new Date(rule.created).toLocaleDateString()}</time>
+              </div>
+
+              <div className="mt-1 flex items-start gap-2">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="truncate text-xs text-gray-500" title={`Created by ${rule.createdBy}`}>
+                    By <span className="font-medium text-gray-700">{rule.createdBy}</span>
+                  </p>
+                  {rule.projectId && (
+                    <Link
+                      to={`/project/${rule.projectId}`}
+                      className="inline-flex max-w-full items-center gap-1 text-xs text-green-700 hover:text-green-800 hover:underline"
+                      title={projectNames.get(rule.projectId) || `Project #${rule.projectId}`}
+                    >
+                      <Folder className="h-3 w-3 flex-shrink-0" />
+                      <span className="truncate">
+                        {projectNames.get(rule.projectId) || `Project #${rule.projectId}`}
+                      </span>
+                    </Link>
+                  )}
+                  {rule.scientificName && (
+                    <div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-5 justify-start gap-1 px-0 text-xs font-normal text-gray-500 hover:bg-transparent hover:text-gray-700 has-[>svg]:px-0"
+                        onClick={() => {
+                          const newExpanded = new Set(expandedDescriptions);
+                          if (newExpanded.has(rule.id)) {
+                            newExpanded.delete(rule.id);
+                          } else {
+                            newExpanded.add(rule.id);
+                          }
+                          setExpandedDescriptions(newExpanded);
+                        }}
+                        aria-expanded={expandedDescriptions.has(rule.id)}
+                        aria-controls={`rule-description-${rule.id}`}
+                      >
+                        {expandedDescriptions.has(rule.id) ? (
+                          <ChevronUp className="size-3" />
+                        ) : (
+                          <ChevronDown className="size-3" />
+                        )}
+                        {expandedDescriptions.has(rule.id) ? 'Hide description' : 'Show description'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
                 {rule.multiPolygon && (
                   <div className="flex-shrink-0">
                     {renderPolygonPreview(rule.multiPolygon, rule.annotation, rule)}
                   </div>
                 )}
-                
-                {/* Rule details */}
-                <div className="flex-1 space-y-2 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge 
-                      style={getAnnotationColor(rule.annotation, rule)} 
-                      variant="outline"
-                      className="border"
-                    >
-                      {rule.annotation}
-                    </Badge>
-                    {rule.projectId && (
-                      <Link
-                        to={`/project/${rule.projectId}`}
-                        className="inline-block"
-                        title={projectNames.get(rule.projectId) || `Project #${rule.projectId}`}
-                      >
-                        <Badge variant="secondary" className="text-xs bg-green-50 text-green-700 border-green-200 flex items-center gap-1 max-w-[150px] hover:bg-green-100 cursor-pointer transition-colors">
-                          <Folder className="w-3 h-3 flex-shrink-0" />
-                          <span className="truncate">
-                            {projectNames.get(rule.projectId) || `Project #${rule.projectId}`}
-                          </span>
-                        </Badge>
-                      </Link>
-                    )}
-                    {rule.taxonomicLevel && rule.taxonomicLevel !== 'selected' && (
-                      <Badge variant="secondary" className="text-xs">
-                        {rule.taxonomicLevel}
-                      </Badge>
-                    )}
-                  </div>
-                  
-                  {/* Rule description */}
-                  {rule.scientificName && (
-                    <div className="col-span-2 mb-2">
-                      <div className="flex flex-col">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 w-fit px-2 self-start flex items-center gap-1"
-                          onClick={() => {
-                            const newExpanded = new Set(expandedDescriptions);
-                            if (newExpanded.has(rule.id)) {
-                              newExpanded.delete(rule.id);
-                            } else {
-                              newExpanded.add(rule.id);
-                            }
-                            setExpandedDescriptions(newExpanded);
-                          }}
-                          title={expandedDescriptions.has(rule.id) ? "Hide description" : "Show description"}
-                        >
-                          {expandedDescriptions.has(rule.id) ? (
-                            <>
-                              <ChevronUp className="w-4 h-4" />
-                              <span className="text-xs text-gray-500">Hide description</span>
-                            </>
-                          ) : (
-                            <>
-                              <ChevronDown className="w-4 h-4" />
-                              <span className="text-xs text-gray-500">Show description</span>
-                            </>
-                          )}
-                        </Button>
-                        {expandedDescriptions.has(rule.id) && (
-                          <p className="text-sm mt-2">
-                            <span className="text-gray-500">This rule designates all</span> <span className="font-semibold">future</span> <span className="text-gray-500">and</span> <span className="font-semibold">past</span> <span className="text-gray-500">occurrence records of</span> <SpeciesLink scientificName={rule.scientificName} taxonKey={rule.taxonKey} className="font-semibold" style={{color: '#4C9C2E'}} />
-                            {rule.basisOfRecord && rule.basisOfRecord.length > 0 && (
-                              rule.basisOfRecordNegated ? (
-                                <><span className="text-gray-500"> with basis of record</span> <span className="font-semibold text-blue-600">NOT {rule.basisOfRecord.map(b => b.replace(/_/g, ' ')).join(', ')}</span></>
-                              ) : (
-                                <><span className="text-gray-500"> with basis of record</span> <span className="font-semibold text-blue-600">{rule.basisOfRecord.map(b => b.replace(/_/g, ' ')).join(', ')}</span></>
-                              )
-                            )}
-                            {rule.datasetKey && (
-                              <><span className="text-gray-500"> from dataset</span> <DatasetTitleDisplay datasetKey={rule.datasetKey} /></>
-                            )}
-                            {rule.yearRange && (
-                              <><span className="text-gray-500"> from years</span> <span className="font-semibold">{rule.yearRange}</span></>
-                            )}
-                            <span className="text-gray-500"> within the</span> <span className="font-semibold">polygon area</span> <span className="text-gray-500">as</span> <span className="font-semibold" style={{ color: getVocabularyForRule(rule).find(v => v.term.toUpperCase() === rule.annotation.toUpperCase())?.color || '#ef4444' }}>{rule.annotation.toLowerCase()}</span><span className="text-gray-500">.</span>
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                  
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div className="col-span-2">
-                      <div className="text-xs text-gray-400 mb-0.5">Created by</div>
-                      <div className="text-gray-900 truncate">{rule.createdBy}</div>
-                    </div>
-                    <div className="col-span-2">
-                      <div className="text-xs text-gray-400 mb-0.5">Date</div>
-                      <div className="text-gray-900">
-                        {new Date(rule.created).toLocaleDateString()}
-                      </div>
-                    </div>
-                  </div>
-                </div>
               </div>
 
+              {rule.scientificName && expandedDescriptions.has(rule.id) && (
+                <p id={`rule-description-${rule.id}`} className="mt-2 text-sm">
+                  <span className="text-gray-500">This rule designates all</span> <span className="font-semibold">future</span> <span className="text-gray-500">and</span> <span className="font-semibold">past</span> <span className="text-gray-500">occurrence records of</span> <SpeciesLink scientificName={rule.scientificName} taxonKey={rule.taxonKey} className="font-semibold" style={{color: '#4C9C2E'}} />
+                  {rule.basisOfRecord && rule.basisOfRecord.length > 0 && (
+                    rule.basisOfRecordNegated ? (
+                      <><span className="text-gray-500"> with basis of record</span> <span className="font-semibold text-blue-600">NOT {rule.basisOfRecord.map(b => b.replace(/_/g, ' ')).join(', ')}</span></>
+                    ) : (
+                      <><span className="text-gray-500"> with basis of record</span> <span className="font-semibold text-blue-600">{rule.basisOfRecord.map(b => b.replace(/_/g, ' ')).join(', ')}</span></>
+                    )
+                  )}
+                  {rule.datasetKey && (
+                    <><span className="text-gray-500"> from dataset</span> <DatasetTitleDisplay datasetKey={rule.datasetKey} /></>
+                  )}
+                  {rule.yearRange && (
+                    <><span className="text-gray-500"> from years</span> <span className="font-semibold">{rule.yearRange}</span></>
+                  )}
+                  <span className="text-gray-500"> within the</span> <span className="font-semibold">polygon area</span> <span className="text-gray-500">as</span> <span className="font-semibold" style={{ color: getVocabularyForRule(rule).find(v => v.term.toUpperCase() === rule.annotation.toUpperCase())?.color || '#ef4444' }}>{rule.annotation.toLowerCase()}</span><span className="text-gray-500">.</span>
+                </p>
+              )}
+
               {/* Comments and voting buttons */}
-              <div className="mt-2 pt-2 border-t flex gap-1.5 items-center">
+              <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-gray-100 pt-1">
                 {/* Voting buttons */}
                 <div className="flex gap-1">
                   <Button
                     size="sm"
-                    variant={userVotes.get(rule.id) === 'support' ? 'default' : 'outline'}
+                    variant={userVotes.get(rule.id) === 'support' ? 'default' : 'ghost'}
                     disabled={!isLoggedIn || votingActions.has(`support-${rule.id}`) || votingActions.has(`remove-support-${rule.id}`)}
                     className="h-7 px-2 text-xs"
                     title={!isLoggedIn ? "Login to GBIF to vote" : userVotes.get(rule.id) === 'support' ? "Remove support" : "Support this rule"}
+                    aria-label={userVotes.get(rule.id) === 'support' ? 'Remove support' : 'Support this rule'}
+                    aria-pressed={userVotes.get(rule.id) === 'support'}
                     onClick={() => {
                       if (userVotes.get(rule.id) === 'support') {
                         handleRemoveVote(rule.id, 'support');
@@ -1575,10 +1540,12 @@ export function AnnotationRules({
 
                   <Button
                     size="sm"
-                    variant={userVotes.get(rule.id) === 'contest' ? 'default' : 'outline'}
+                    variant={userVotes.get(rule.id) === 'contest' ? 'default' : 'ghost'}
                     disabled={!isLoggedIn || votingActions.has(`contest-${rule.id}`) || votingActions.has(`remove-contest-${rule.id}`)}
                     className="h-7 px-2 text-xs"
                     title={!isLoggedIn ? "Login to GBIF to vote" : userVotes.get(rule.id) === 'contest' ? "Remove contest" : "Contest this rule"}
+                    aria-label={userVotes.get(rule.id) === 'contest' ? 'Remove contest' : 'Contest this rule'}
+                    aria-pressed={userVotes.get(rule.id) === 'contest'}
                     onClick={() => {
                       if (userVotes.get(rule.id) === 'contest') {
                         handleRemoveVote(rule.id, 'contest');
@@ -1598,15 +1565,16 @@ export function AnnotationRules({
                   </Button>
                 </div>
 
-                {/* Separator */}
-                <div className="w-px h-6 bg-gray-300" />
-
                 {/* Comment buttons */}
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
                   onClick={() => toggleComments(rule.id)}
-                  className="relative h-7 w-7 p-0"
+                  className="h-7 px-2 text-xs"
+                  aria-label={commentCounts.has(rule.id) && commentCounts.get(rule.id)! > 0
+                    ? `View ${commentCounts.get(rule.id)} comment${commentCounts.get(rule.id)! > 1 ? 's' : ''}`
+                    : 'View comments'}
+                  aria-expanded={openComments.has(rule.id)}
                   title={commentCounts.has(rule.id) && commentCounts.get(rule.id)! > 0 
                     ? `View ${commentCounts.get(rule.id)} comment${commentCounts.get(rule.id)! > 1 ? 's' : ''}`
                     : 'View comments'
@@ -1618,28 +1586,23 @@ export function AnnotationRules({
                     <>
                       <MessageSquare className="w-3.5 h-3.5" />
                       {commentCounts.has(rule.id) && commentCounts.get(rule.id)! > 0 && (
-                        <Badge 
-                          variant="secondary" 
-                          className="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-xs flex items-center justify-center"
-                        >
-                          {commentCounts.get(rule.id)}
-                        </Badge>
+                        <span>{commentCounts.get(rule.id)}</span>
                       )}
                     </>
                   )}
                 </Button>
 
-                {/* Separator */}
-                <div className="w-px h-6 bg-gray-300" />
+                <div className="flex-1" />
 
                 {/* Edit button - only show for own rules or if user is logged in */}
                 {isLoggedIn && currentUser && rule.createdBy === currentUser.userName && !rule.deleted && (
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="ghost"
                     onClick={() => handleEditRule(rule)}
                     className="h-7 w-7 p-0"
                     title="Edit this rule"
+                    aria-label="Edit this rule"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </Button>
@@ -1650,10 +1613,11 @@ export function AnnotationRules({
                   <AlertDialogTrigger asChild>
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="ghost"
                       disabled={!isLoggedIn || deletingRuleId === rule.id}
-                      className="h-7 w-7 p-0 text-red-600 border-red-300 hover:bg-red-50 hover:border-red-400 disabled:opacity-50"
+                      className="h-7 w-7 p-0 text-red-600 hover:bg-red-50 disabled:opacity-50"
                       title={!isLoggedIn ? "Login to GBIF to delete rules" : "Delete rule"}
+                      aria-label="Delete rule"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
