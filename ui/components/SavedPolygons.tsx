@@ -2002,8 +2002,8 @@ export function SavedPolygons({
   if (polygons.length === 0) {
     return (
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-gray-700 text-sm">Active Rules (0)</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="whitespace-nowrap text-gray-700 text-sm">Active Rules (0)</h3>
           <div className="flex gap-2">
             {onImportWKT && <CountrySelector onCountriesSelected={(coords) => onImportWKT(coords, true)} />}
             {onImportWKT && <ImportWKTDialog onImport={onImportWKT} />}
@@ -2022,8 +2022,8 @@ export function SavedPolygons({
       
       {/* Active Rules Section with Green Border */}
       <div className="border-2 rounded-lg p-4" style={{ borderColor: '#4C9C2E', backgroundColor: '#4C9C2E08' }}>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-sm" style={{ color: '#4C9C2E' }}>Active Rules ({polygons.length})</h3>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="whitespace-nowrap font-semibold text-sm" style={{ color: '#4C9C2E' }}>Active Rules ({polygons.length})</h3>
           <div className="flex gap-2">
             {onImportWKT && <CountrySelector onCountriesSelected={(coords) => onImportWKT(coords, true)} />}
             {onImportWKT && <ImportWKTDialog onImport={onImportWKT} />}
